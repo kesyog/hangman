@@ -59,6 +59,25 @@ async fn softdevice_task(sd: &'static Softdevice) -> ! {
     sd.run().await
 }
 
+/// Drive the status LED with a distinct blink cadence per device state (see `hangman::led`):
+/// idle -> slow brief blink, connected -> steady, streaming -> fast flicker. `/LED` is
+/// active-low, so `set_low()` turns it on.
+#[embassy_executor::task]
+async fn status_led_task(mut led: gpio::Output<'static, gpio::AnyPin>) {
+    use hangman::led::{self, LedState};
+    loop {
+        let (on_ms, off_ms) = match led::get() {
+            LedState::Idle => (60, 1440),
+            LedState::Connected => (400, 400),
+            LedState::Streaming => (70, 70),
+        };
+        led.set_low();
+        Timer::after(Duration::from_millis(on_ms)).await;
+        led.set_high();
+        Timer::after(Duration::from_millis(off_ms)).await;
+    }
+}
+
 fn config() -> Config {
     // Interrupt priority levels 0, 1, and 4 are reserved for the SoftDevice
     let mut config = Config::default();
@@ -94,6 +113,14 @@ async fn main(spawner: Spawner) -> ! {
     });
 
     let p = embassy_nrf::init(config());
+
+    // Status LED (P0.26, active-low) — blinks a state-dependent pattern (idle/connected/streaming).
+    spawner.must_spawn(status_led_task(gpio::Output::new(
+        p.P0_26.degrade(),
+        gpio::Level::High,
+        gpio::OutputDrive::Standard,
+    )));
+
     let syst = pac::CorePeripherals::take().unwrap().SYST;
     let delay: &'static SharedDelay =
         make_static!(SharedDelay, Mutex::new(SysTickDelay::new(syst)));

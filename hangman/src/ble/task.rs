@@ -45,6 +45,7 @@ pub async fn task(sd: &'static Softdevice, measure_ch: MeasureChannel, wakeup_bu
     const ADVERTISED_NAME_STR: Result<&str, core::str::Utf8Error> =
         core::str::from_utf8(super::ADVERTISED_NAME);
     defmt::info!("Advertising as {=str}", ADVERTISED_NAME_STR.unwrap());
+    crate::led::set(crate::led::LedState::Idle);
     let conn: Connection = match advertising::start(sd).await {
         Ok(conn) => conn,
         Err(AdvertiseError::Timeout) => {
@@ -61,6 +62,7 @@ pub async fn task(sd: &'static Softdevice, measure_ch: MeasureChannel, wakeup_bu
         }
     };
     defmt::info!("Peer connected");
+    crate::led::set(crate::led::LedState::Connected);
     super::gatt_server::run(&conn, &measure_ch).await;
     defmt::info!("Disconnected");
     // Make sure we stop measuring on disconnect

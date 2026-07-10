@@ -41,8 +41,13 @@ typenum = "1.17"
 
 [features]
 console = ["dep:embassy-usb"]
-nrf52832 = ["dep:nrf52832-hal", "nrf-softdevice/nrf52832", "embassy-nrf/nrf52832", "embassy-nrf/nfc-pins-as-gpio"]
-nrf52840 = ["dep:nrf52840-hal", "nrf-softdevice/nrf52840", "embassy-nrf/nrf52840"]
+nrf52832 = ["dep:nrf52832-hal", "nrf-softdevice/nrf52832", "embassy-nrf/nrf52832", "embassy-nrf/nfc-pins-as-gpio", "adc-ads1230"]
+nrf52840 = ["dep:nrf52840-hal", "nrf-softdevice/nrf52840", "embassy-nrf/nrf52840", "adc-hx711"]
+# Load-cell ADC selection, decoupled from the MCU. The MCU features above enable their
+# historical default ADC (so existing builds are unchanged), but the ADC can be picked
+# independently — e.g. `--features nrf52832,adc-hx711` builds an nRF52832 board with an HX711.
+adc-ads1230 = []
+adc-hx711 = []
 default = ["nrf52832"]
 
 [profile.release]

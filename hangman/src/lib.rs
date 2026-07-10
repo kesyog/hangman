@@ -19,6 +19,7 @@
 pub mod battery_voltage;
 pub mod ble;
 pub mod button;
+pub mod led;
 #[cfg(feature = "console")]
 pub mod console;
 pub mod nonvolatile;
