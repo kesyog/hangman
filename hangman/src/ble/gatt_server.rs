@@ -90,6 +90,7 @@ fn on_control_message(message: ControlOpcode, conn: &Connection, measure_ch: &Me
             }
         }
         ControlOpcode::StartMeasurement => {
+            crate::led::set(crate::led::LedState::Streaming);
             let notify_cb = Box::new({
                 let conn = conn.clone();
                 move |duration_since_start: Duration, measurement: f32| {
@@ -116,6 +117,7 @@ fn on_control_message(message: ControlOpcode, conn: &Connection, measure_ch: &Me
             }
         }
         ControlOpcode::StopMeasurement => {
+            crate::led::set(crate::led::LedState::Connected);
             if measure_ch.try_send(weight::Command::StopSampling).is_err() {
                 defmt::error!("Failed to send StopSampling");
             }

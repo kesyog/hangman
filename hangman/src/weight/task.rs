@@ -14,9 +14,9 @@
 
 use super::calibrate::Calibrator;
 use super::tare::Tarer;
-#[cfg(feature = "nrf52832")]
+#[cfg(all(feature = "adc-ads1230", not(feature = "adc-hx711")))]
 use super::Ads1230;
-#[cfg(feature = "nrf52840")]
+#[cfg(feature = "adc-hx711")]
 use super::Hx711;
 use super::{average, median::Median, Command, RawReading, Sample, SampleProducerMut, SampleType};
 use crate::{make_static, nonvolatile::Nvm, MeasureCommandReceiver};
@@ -28,9 +28,9 @@ use nrf_softdevice::Softdevice;
 
 const THREAD_SLEEP_DELAY: Duration = Duration::from_millis(100);
 
-#[cfg(feature = "nrf52832")]
+#[cfg(all(feature = "adc-ads1230", not(feature = "adc-hx711")))]
 type Adc = Ads1230<'static>;
-#[cfg(feature = "nrf52840")]
+#[cfg(feature = "adc-hx711")]
 type Adc = Hx711<'static>;
 
 type SharedAdc = Mutex<NoopRawMutex, Adc>;
