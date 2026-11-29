@@ -29,8 +29,9 @@ use embassy_nrf::{
     gpio::{self, Pin},
     usb::vbus_detect::SoftwareVbusDetect,
 };
-use embassy_sync::{channel::Channel, mutex::Mutex};
-use embassy_time::{Duration, Timer};
+use embassy_sync::{
+    blocking_mutex::raw::NoopRawMutex, channel::Channel, mutex::Mutex, signal::Signal,
+};
 use embedded_alloc::Heap;
 use hangman::{
     battery_voltage, ble, blocking_hal,
@@ -106,7 +107,7 @@ async fn main(spawner: Spawner) -> ! {
         gpio::Level::High,
         gpio::OutputDrive::Standard,
     );
-    let hx711 = Hx711::new(hx711_data, hx711_clock, delay);
+    let mut hx711 = Hx711::new(hx711_data, hx711_clock, delay);
 
     // USB setup
     // Hack: pretend USB is already connected. not a bad assumption since this is a dongle
@@ -128,23 +129,19 @@ async fn main(spawner: Spawner) -> ! {
         )
     };
 
+    // Power on the bridge/ADC briefly to sample battery voltage under load
+    hx711.power_up().await;
+    let battery_voltage = battery_voltage::one_time_sample(p.SAADC, Irqs).await;
+    defmt::info!("Battery voltage: {=u32} mV", battery_voltage);
+    hx711.power_down().await;
+
     let ch: &MeasureCommandChannel = make_static!(MeasureCommandChannel, Channel::new());
     spawner.must_spawn(weight::task_function(ch.receiver(), hx711, sd));
 
-    // Sample battery voltage while sampling to get a reading under load
-    ch.sender()
-        .send(weight::Command::StartSampling(weight::SampleType::Raw(
-            None,
-        )))
-        .await;
-    let battery_voltage = battery_voltage::one_time_sample(p.SAADC, Irqs).await;
-    defmt::info!("Battery voltage: {=u32} mV", battery_voltage);
-    ch.sender().send(weight::Command::StopSampling).await;
-
+    let sync = make_static!(Signal<NoopRawMutex, ()>, Signal::new());
     ch.sender().send(weight::Command::Tare).await;
-    // Allow time for tare to complete before starting advertising
-    // TODO: make this deterministic
-    Timer::after(Duration::from_millis(1000)).await;
+    ch.sender().send(weight::Command::Sync(sync)).await;
+    sync.wait().await;
 
     // Use SW1 = power button for wakeup
     let wakeup_button = Button::new(p.P0_29.degrade(), button::Polarity::ActiveLow, true);
