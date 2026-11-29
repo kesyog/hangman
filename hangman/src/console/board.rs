@@ -14,7 +14,7 @@
 
 use super::{Driver, UsbDriver};
 use crate::make_static;
-use embassy_nrf::interrupt::typelevel::Binding;
+use embassy_nrf::interrupt::{typelevel::Binding, InterruptExt, Priority};
 use embassy_nrf::peripherals::USBD;
 use embassy_nrf::usb::vbus_detect::SoftwareVbusDetect;
 use embassy_nrf::usb::InterruptHandler;
@@ -29,6 +29,9 @@ pub fn setup_usb(
     UsbDevice<'static, UsbDriver>,
     CdcAcmClass<'static, UsbDriver>,
 ) {
+    // Interrupt priority levels 0, 1, and 4 are reserved for the SoftDevice
+    embassy_nrf::interrupt::USBD.set_priority(Priority::P5);
+
     // Create the driver, from the HAL.
     let driver = Driver::new(usbd, irqs, usb_detect_ref);
 

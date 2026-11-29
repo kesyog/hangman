@@ -16,7 +16,7 @@
 //!
 //! To ensure SAADC is only initialized once, this module exposes a single-shot startup sample.
 
-use embassy_nrf::interrupt::typelevel::Binding;
+use embassy_nrf::interrupt::{typelevel::Binding, InterruptExt, Priority};
 use embassy_nrf::peripherals::SAADC;
 use embassy_nrf::saadc::{
     ChannelConfig, Config, Gain, InterruptHandler, Oversample, Reference, Resistor, Resolution,
@@ -54,6 +54,9 @@ pub async fn one_time_sample(
     let mut config = Config::default();
     config.resolution = Resolution::_14BIT;
     config.oversample = Oversample::OVER256X;
+
+    // Interrupt priority levels 0, 1, and 4 are reserved for the SoftDevice
+    embassy_nrf::interrupt::SAADC.set_priority(Priority::P5);
 
     let mut adc = Saadc::new(adc_peripheral, irqs, config, [channel_config]);
 
