@@ -41,19 +41,6 @@ pub fn register_system_off_callback(callback: SystemOffCb) {
 ///
 /// Should not be called with any pending GPIO events
 pub async unsafe fn system_off(mut wakeup_button: Button) -> ! {
-    // Set up wakeup button to trigger the SENSE signal on push, which wakes up the system from
-    // system OFF
-    // SAFETY:
-    // * We have exclusive control of the button
-    // * There are no pending GPIO events
-    unsafe {
-        util::disable_all_gpio_sense();
-        wakeup_button.enable_sense();
-        (*pac::P0::ptr()).latch.write(|w| w.bits(0xFFFFFFFF));
-        #[cfg(feature = "nrf52840")]
-        (*pac::P1::ptr()).latch.write(|w| w.bits(0xFFFFFFFF));
-    }
-
     if let Some(callback) = SYSTEM_OFF_CB.get() {
         if let Some(callback) = callback.lock().await.deref_mut().take() {
             defmt::debug!("Calling registered system OFF callback");
@@ -65,8 +52,30 @@ pub async unsafe fn system_off(mut wakeup_button: Button) -> ! {
     }
 
     defmt::info!("Going to system OFF");
-    unsafe { nrf_softdevice::raw::sd_power_system_off() };
-    defmt::info!("Good night, moon");
+
+    // Configure wakeup SENSE and clear LATCH after running async callbacks/logging, with the
+    // GPIOTE PORT interrupt disabled so embassy's ISR cannot clear SENSE before System OFF.
+    // SAFETY:
+    // * We have exclusive control of the button
+    // * There are no pending GPIO events
+    critical_section::with(|_| unsafe {
+        let gpiote = &(*pac::GPIOTE::ptr());
+        gpiote.intenclr.write(|w| w.port().clear());
+        gpiote.events_port.reset();
+
+        util::disable_all_gpio_sense();
+        wakeup_button.enable_sense();
+        (*pac::P0::ptr()).latch.write(|w| w.bits(0xFFFFFFFF));
+        #[cfg(feature = "nrf52840")]
+        (*pac::P1::ptr()).latch.write(|w| w.bits(0xFFFF));
+    });
+
+    let err = unsafe { nrf_softdevice::raw::sd_power_system_off() };
+    if err == nrf_softdevice::raw::NRF_ERROR_SOC_POWER_OFF_SHOULD_NOT_RETURN {
+        defmt::info!("Good night, moon");
+    } else {
+        defmt::error!("sd_power_system_off returned error: {=u32}", err);
+    }
 
     // We need an infinite loop here for emulated system OFF mode (with a debugger attached)
     #[allow(clippy::empty_loop)]
