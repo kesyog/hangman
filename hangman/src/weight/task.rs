@@ -63,7 +63,7 @@ async fn handle_command(cmd: Command, context: &mut MeasurementContext, adc: &Sh
             context.state = MeasurementState::Active(measurement_cb, Instant::now());
         }
         Command::StopSampling => {
-            adc.lock().await.power_down();
+            adc.lock().await.power_down().await;
             context.state = MeasurementState::Idle;
         }
         Command::Tare => {
@@ -88,7 +88,7 @@ async fn handle_command(cmd: Command, context: &mut MeasurementContext, adc: &Sh
             let average = filter.add_sample(value).unwrap();
             context.tarer.set_offset(average);
 
-            adc.lock().await.power_down();
+            adc.lock().await.power_down().await;
             context.state = MeasurementState::Idle;
         }
         Command::AddCalibrationPoint(weight) => {

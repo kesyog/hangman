@@ -49,8 +49,10 @@ impl<'d> Hx711<'d> {
         matches!(self.state, PowerState::On)
     }
 
-    pub fn power_down(&mut self) {
+    pub async fn power_down(&mut self) {
         self.clock.set_high();
+        // HX711 requires PD_SCK high >= 60 us to enter Power-Down mode.
+        Timer::after(Duration::from_micros(65)).await;
         self.state = PowerState::Off;
     }
 
