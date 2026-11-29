@@ -46,6 +46,9 @@ compile_error!("features `nrf52832` and `nrf52840` are mutually exclusive");
 #[cfg(all(not(feature = "nrf52832"), not(feature = "nrf52840")))]
 compile_error!("one of `nrf52832` and `nrf52840` must be enabled");
 
+#[cfg(all(feature = "console", not(feature = "nrf52840")))]
+compile_error!("feature `console` requires `nrf52840`");
+
 pub type SharedDelay = Mutex<NoopRawMutex, SysTickDelay>;
 pub type MeasureCommandChannel =
     Channel<NoopRawMutex, weight::Command, MEASURE_COMMAND_CHANNEL_SIZE>;
