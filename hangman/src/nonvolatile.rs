@@ -143,5 +143,6 @@ impl Nvm {
             .write(CHECKSUM_ADDR, &*aligned_checksum)
             .await
             .expect("Write to succeed");
+        self.dirty = false;
     }
 }
