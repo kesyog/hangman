@@ -24,7 +24,9 @@ pub unsafe fn disable_all_gpio_sense() {
     #[cfg(feature = "nrf52840")]
     {
         let p1 = unsafe { &(*pac::P1::ptr()) };
-        for cnf in &p1.pin_cnf {
+        // Port 1 on nRF52840 only implements 16 pins (P1.00..P1.15), though the PAC reuses P0's
+        // 32-entry RegisterBlock.
+        for cnf in &p1.pin_cnf[..16] {
             cnf.modify(|_, w| w.sense().disabled());
         }
     }
