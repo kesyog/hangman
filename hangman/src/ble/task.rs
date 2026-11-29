@@ -15,19 +15,31 @@
 use super::{advertising, MeasureChannel};
 use crate::button::Button;
 use crate::{battery_voltage, weight};
-use embassy_time::{Duration, Timer};
+use embassy_sync::blocking_mutex::raw::NoopRawMutex;
+use embassy_sync::signal::Signal;
+use embassy_time::Duration;
 use nrf_softdevice::ble::{peripheral::AdvertiseError, Connection};
 use nrf_softdevice::Softdevice;
 
-async fn system_off(measure_ch: MeasureChannel, wakeup_button: Button) -> ! {
-    // We shouldn't be sampling at this point, but just in case, stop sampling here.
-    // 1. We want the ADC to be powered down while we are asleep
-    // 2. Our system_off routine _might_ not work properly if there's a pending gpio
-    //    event
-    if measure_ch.try_send(weight::Command::StopSampling).is_err() {
-        defmt::error!("Failed to send StopSampling");
+async fn system_off(
+    measure_ch: MeasureChannel,
+    sync: &'static Signal<NoopRawMutex, ()>,
+    wakeup_button: Button,
+) -> ! {
+    // Ensure any active sampling, calibration, or NVM flash flush finishes and the ADC is
+    // powered down before entering System OFF.
+    sync.reset();
+    let stop_fut = async {
+        measure_ch.send(weight::Command::StopSampling).await;
+        measure_ch.send(weight::Command::Sync(sync)).await;
+        sync.wait().await;
+    };
+    if embassy_time::with_timeout(Duration::from_secs(5), stop_fut)
+        .await
+        .is_err()
+    {
+        defmt::error!("Timed out waiting for weight task to stop before system OFF");
     }
-    Timer::after(Duration::from_millis(1000)).await;
     // We won't return from this
     // SAFETY: there are no pending GPIO events
     unsafe { crate::sleep::system_off(wakeup_button).await }
@@ -36,10 +48,11 @@ async fn system_off(measure_ch: MeasureChannel, wakeup_button: Button) -> ! {
 #[embassy_executor::task]
 pub async fn task(sd: &'static Softdevice, measure_ch: MeasureChannel, wakeup_button: Button) {
     defmt::debug!("Starting BLE task");
+    let sync = crate::make_static!(Signal<NoopRawMutex, ()>, Signal::new());
     // Check for low battery voltage at startup
     if battery_voltage::is_critically_low() {
         defmt::error!("🔋💀 Battery voltage critically low!");
-        system_off(measure_ch, wakeup_button).await;
+        system_off(measure_ch, sync, wakeup_button).await;
     }
 
     const ADVERTISED_NAME_STR: Result<&str, core::str::Utf8Error> =
@@ -49,21 +62,19 @@ pub async fn task(sd: &'static Softdevice, measure_ch: MeasureChannel, wakeup_bu
         Ok(conn) => conn,
         Err(AdvertiseError::Timeout) => {
             defmt::warn!("Advertising timeout");
-            system_off(measure_ch, wakeup_button).await
+            system_off(measure_ch, sync, wakeup_button).await
         }
         Err(AdvertiseError::NoFreeConn) => {
             defmt::error!("No free connection");
-            system_off(measure_ch, wakeup_button).await
+            system_off(measure_ch, sync, wakeup_button).await
         }
         Err(AdvertiseError::Raw(err)) => {
             defmt::error!("Advertising error: {=u32}", err as u32);
-            system_off(measure_ch, wakeup_button).await
+            system_off(measure_ch, sync, wakeup_button).await
         }
     };
     defmt::info!("Peer connected");
     super::gatt_server::run(&conn, &measure_ch).await;
     defmt::info!("Disconnected");
-    // Make sure we stop measuring on disconnect
-    measure_ch.send(weight::Command::StopSampling).await;
-    system_off(measure_ch, wakeup_button).await;
+    system_off(measure_ch, sync, wakeup_button).await;
 }
