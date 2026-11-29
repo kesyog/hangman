@@ -13,15 +13,17 @@
 // limitations under the License.
 
 use super::{Driver, UsbDriver};
-use crate::{make_static, Irqs};
+use crate::make_static;
+use embassy_nrf::interrupt::typelevel::Binding;
 use embassy_nrf::peripherals::USBD;
 use embassy_nrf::usb::vbus_detect::SoftwareVbusDetect;
+use embassy_nrf::usb::InterruptHandler;
 use embassy_usb::class::cdc_acm::{CdcAcmClass, State};
 use embassy_usb::UsbDevice;
 
-pub(crate) fn setup_usb(
+pub fn setup_usb(
     usbd: USBD,
-    irqs: Irqs,
+    irqs: impl Binding<embassy_nrf::interrupt::typelevel::USBD, InterruptHandler<USBD>> + 'static,
     usb_detect_ref: &'static SoftwareVbusDetect,
 ) -> (
     UsbDevice<'static, UsbDriver>,
@@ -51,6 +53,7 @@ pub(crate) fn setup_usb(
         device_descriptor: [u8; 256],
         config_descriptor: [u8; 256],
         bos_descriptor: [u8; 256],
+        msos_descriptor: [u8; 256],
         control_buf: [u8; 64],
         serial_state: State<'static>,
     }
@@ -60,6 +63,7 @@ pub(crate) fn setup_usb(
             device_descriptor: [0; 256],
             config_descriptor: [0; 256],
             bos_descriptor: [0; 256],
+            msos_descriptor: [0; 256],
             control_buf: [0; 64],
             serial_state: State::new(),
         }
@@ -72,6 +76,7 @@ pub(crate) fn setup_usb(
         &mut res.device_descriptor,
         &mut res.config_descriptor,
         &mut res.bos_descriptor,
+        &mut res.msos_descriptor,
         &mut res.control_buf,
     );
 
