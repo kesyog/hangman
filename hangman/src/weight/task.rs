@@ -20,13 +20,12 @@ use super::Ads1230;
 use super::Hx711;
 use super::{average, median::Median, Command, RawReading, Sample, SampleProducerMut, SampleType};
 use crate::{make_static, nonvolatile::Nvm, MeasureCommandReceiver};
+use embassy_futures::select::Either;
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::mutex::Mutex;
-use embassy_time::{Duration, Instant, Timer};
+use embassy_time::{Duration, Instant};
 use hangman_utils::two_point_cal::{self, CalPoint, TwoPoint};
 use nrf_softdevice::Softdevice;
-
-const THREAD_SLEEP_DELAY: Duration = Duration::from_millis(100);
 
 #[cfg(feature = "nrf52832")]
 type Adc = Ads1230<'static>;
@@ -197,15 +196,31 @@ pub async fn task_function(rx: MeasureCommandReceiver, adc: Adc, sd: &'static So
     };
 
     loop {
-        if let Ok(cmd) = rx.try_receive() {
+        if let MeasurementState::Active(..) = context.state {
+            let sample_timeout = Duration::from_millis(
+                (10_000 / super::sampling_interval_hz().max(1) as u64).max(1000),
+            );
+            match embassy_futures::select::select(
+                rx.receive(),
+                embassy_time::with_timeout(sample_timeout, measure(&mut context)),
+            )
+            .await
+            {
+                Either::First(cmd) => {
+                    defmt::info!("Measure task received command: {}", cmd);
+                    handle_command(cmd, &mut context, adc).await;
+                }
+                Either::Second(Ok(())) => {}
+                Either::Second(Err(_)) => {
+                    defmt::error!("ADC measurement timed out; stopping sampling");
+                    adc.lock().await.power_down().await;
+                    context.state = MeasurementState::Idle;
+                }
+            }
+        } else {
+            let cmd = rx.receive().await;
             defmt::info!("Measure task received command: {}", cmd);
             handle_command(cmd, &mut context, adc).await;
-        }
-        if let MeasurementState::Active(..) = context.state {
-            measure(&mut context).await;
-        } else {
-            // Give a chance for other tasks to run
-            Timer::after(THREAD_SLEEP_DELAY).await;
         }
     }
 }
