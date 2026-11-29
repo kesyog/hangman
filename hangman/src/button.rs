@@ -18,6 +18,7 @@ use crate::pac::{
 };
 use embassy_nrf::gpio::{AnyPin, Input, Pin, Port, Pull};
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Polarity {
     ActiveLow,
     ActiveHigh,
@@ -59,7 +60,7 @@ impl Button {
         }
     }
 
-    unsafe fn steal_port(&mut self) -> &'static RegisterBlock {
+    unsafe fn steal_port(&self) -> &'static RegisterBlock {
         match self.port {
             Port::Port0 => unsafe { &(*pac::P0::ptr()) },
             #[cfg(feature = "nrf52840")]
@@ -67,7 +68,7 @@ impl Button {
         }
     }
 
-    unsafe fn steal_pin_cnf(&mut self) -> &'static PIN_CNF {
+    unsafe fn steal_pin_cnf(&self) -> &'static PIN_CNF {
         let port = unsafe { self.steal_port() };
         &port.pin_cnf[usize::from(self.pin_number)]
     }

@@ -14,7 +14,7 @@
 
 //! Battery voltage sampler
 //!
-//! To ensure that the ADC , this module only
+//! To ensure SAADC is only initialized once, this module exposes a single-shot startup sample.
 
 use embassy_nrf::interrupt::typelevel::Binding;
 use embassy_nrf::peripherals::SAADC;

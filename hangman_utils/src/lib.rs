@@ -24,7 +24,7 @@ pub const fn convert_signed_to_i32<const BITS: u32>(mut input: u32) -> i32 {
     assert!(input < (1 << BITS), "Out of range");
     // Extend sign bits if negative
     if input & (1 << (BITS - 1)) != 0 {
-        input |= u32::MAX & !((1 << BITS) - 1);
+        input |= !((1 << BITS) - 1);
     }
     input as i32
 }

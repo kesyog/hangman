@@ -54,21 +54,3 @@ where
         }
     }
 }
-
-impl<T> SampleProducerMut for &mut Calibrator<T>
-where
-    T: SampleProducerMut<Output = RawReading>,
-{
-    type Output = f32;
-
-    async fn sample(&mut self) -> Sample<<&mut Calibrator<T> as SampleProducerMut>::Output> {
-        let Sample {
-            timestamp,
-            value: raw_value,
-        } = self.sampler.sample().await;
-        Sample {
-            timestamp,
-            value: self.calibrate(raw_value),
-        }
-    }
-}

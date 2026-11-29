@@ -13,7 +13,6 @@
 // limitations under the License.
 
 use arrayvec::ArrayVec;
-use bytemuck_derive::{Pod, Zeroable};
 use defmt::Format;
 use nrf_softdevice::ble::GattValue;
 
@@ -94,19 +93,27 @@ impl DataOpcode {
     }
 }
 
-#[derive(Copy, Clone, Pod, Zeroable)]
-#[repr(C, packed)]
-pub(crate) struct DataPoint {
-    opcode: u8,
-    length: u8,
-    value: [u8; DATA_PAYLOAD_SIZE],
+#[allow(dead_code)]
+mod data_point_pod {
+    use super::DATA_PAYLOAD_SIZE;
+    use bytemuck_derive::{Pod, Zeroable};
+
+    #[derive(Copy, Clone, Pod, Zeroable)]
+    #[repr(C, packed)]
+    pub(crate) struct DataPoint {
+        pub(super) opcode: u8,
+        pub(super) length: u8,
+        pub(super) value: [u8; DATA_PAYLOAD_SIZE],
+    }
 }
+pub(crate) use data_point_pod::DataPoint;
 
 impl DataPoint {
     /// Create a new `DataPoint` from scratch
     ///
     /// One should prefer creating a `DataPoint` from a `DataOpcode` to ensure that the packet is
     /// correctly formed.
+    #[cfg(test)]
     pub(crate) fn from_parts(opcode: u8, length: u8, value: [u8; DATA_PAYLOAD_SIZE]) -> Self {
         DataPoint {
             opcode,

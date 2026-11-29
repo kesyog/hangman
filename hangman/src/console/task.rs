@@ -13,7 +13,6 @@
 // limitations under the License.
 
 use super::UsbDriver;
-use defmt_rtt as _;
 use embassy_usb::class::cdc_acm::CdcAcmClass;
 use embassy_usb::driver::EndpointError;
 use embassy_usb::UsbDevice;

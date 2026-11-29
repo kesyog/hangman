@@ -17,7 +17,6 @@ pub mod average;
 mod calibrate;
 pub mod hx711;
 pub mod median;
-mod random;
 mod tare;
 mod task;
 

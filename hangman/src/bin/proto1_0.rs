@@ -14,7 +14,6 @@
 
 #![no_main]
 #![cfg_attr(not(test), no_std)]
-#![feature(type_alias_impl_trait)]
 #![forbid(unsafe_op_in_unsafe_fn)]
 
 #[cfg(not(feature = "nrf52832"))]
@@ -76,7 +75,7 @@ fn config() -> Config {
 // /PWDN: P0.03
 // SW1: P0.09 (power switch)
 // SW2: P0.10
-// /LED: P0.26
+// /LED: P0.02
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) -> ! {

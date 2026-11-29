@@ -14,11 +14,10 @@
 
 #![no_main]
 #![cfg_attr(not(test), no_std)]
-#![feature(type_alias_impl_trait)]
 #![forbid(unsafe_op_in_unsafe_fn)]
 
 #[cfg(not(feature = "nrf52840"))]
-compile_error!("Proto 1.0 uses nRF52840");
+compile_error!("Proto 0.0 uses nRF52840");
 
 extern crate alloc;
 
@@ -33,21 +32,6 @@ use embedded_alloc::Heap;
 use hangman::{ble, pac};
 use nrf_softdevice::{self as _, Softdevice};
 use panic_probe as _;
-
-#[allow(dead_code)]
-enum Mode {
-    Calibration,
-    CheckCalibration,
-}
-
-// Pins
-// ADC_DATA: P0.20
-// ADC_CLOCK: P0.18
-// /VDDA_ON: P0.13
-// /PWDN: P0.03
-// SW1: P0.09
-// SW2: P0.10
-// /LED: P0.26
 
 #[global_allocator]
 /// Create a small heap. Not sure how to pass around closures without one.

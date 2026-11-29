@@ -13,7 +13,6 @@
 // limitations under the License.
 
 #![cfg_attr(not(test), no_std)]
-#![feature(type_alias_impl_trait)]
 #![forbid(unsafe_op_in_unsafe_fn)]
 
 pub mod battery_voltage;
