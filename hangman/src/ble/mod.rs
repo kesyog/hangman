@@ -38,7 +38,7 @@ fn softdevice_config() -> nrf_softdevice::Config {
             source: raw::NRF_CLOCK_LF_SRC_XTAL as u8,
             rc_ctiv: 0,
             rc_temp_ctiv: 0,
-            accuracy: raw::NRF_CLOCK_LF_ACCURACY_500_PPM as u8,
+            accuracy: raw::NRF_CLOCK_LF_ACCURACY_50_PPM as u8,
         }),
         conn_gap: Some(raw::ble_gap_conn_cfg_t {
             conn_count: 1,
