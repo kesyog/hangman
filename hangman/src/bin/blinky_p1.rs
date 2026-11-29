@@ -14,7 +14,6 @@
 
 #![no_main]
 #![cfg_attr(not(test), no_std)]
-#![feature(type_alias_impl_trait)]
 #![forbid(unsafe_op_in_unsafe_fn)]
 
 #[cfg(not(feature = "nrf52832"))]
@@ -33,12 +32,6 @@ use embedded_alloc::Heap;
 use hangman::{ble, pac};
 use nrf_softdevice::{self as _, Softdevice};
 use panic_probe as _;
-
-#[allow(dead_code)]
-enum Mode {
-    Calibration,
-    CheckCalibration,
-}
 
 // Pins
 // ADC_DATA: P0.20
@@ -90,7 +83,7 @@ async fn main(spawner: Spawner) -> ! {
 
     let mut led = gpio::Output::new(
         p.P0_02.degrade(),
-        gpio::Level::High,
+        gpio::Level::Low,
         gpio::OutputDrive::Standard,
     );
 

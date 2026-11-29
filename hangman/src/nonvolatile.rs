@@ -15,7 +15,7 @@
 //! Janky driver to store values in non-volatile memory e.g. calibration constants
 //!
 //! Data is stored in a pre-determined location in Flash and cached in RAM. A checksum for the
-//! entire block is stored in Flash, and if there is a mismatch, everything is replaed with default
+//! entire block is stored in Flash, and if there is a mismatch, everything is replaced with default
 //! values.
 //!
 //! Ideally, we'd use the nrf52's UICR registers, which are made for this purpose, but it's
@@ -24,7 +24,6 @@
 
 use aligned::{Aligned, A32};
 use as_slice::AsMutSlice;
-use bytemuck_derive::{Pod, Zeroable};
 use crc::{Crc, CRC_32_ISCSI};
 use embedded_storage::nor_flash::ReadNorFlash;
 use embedded_storage_async::nor_flash::NorFlash;
@@ -42,17 +41,23 @@ const MAX_ADDR: u32 = 0xE0000;
 const MAX_ADDR: u32 = 0x40000;
 const CHECKSUM_ADDR: u32 = MAX_ADDR - 4;
 
-/// Data stored in Flash
-///
-/// The struct is stored as is, but aligned via `AlignedCache`. Care must be taken if new fields
-/// are added, as the checksum mechanism will cause all stored values to be reset without migration
-/// code.
-#[derive(Copy, Clone, Pod, Zeroable)]
-#[repr(C, packed)]
-struct Cache {
-    calibration_m: f32,
-    calibration_b: i32,
+#[allow(dead_code)]
+mod cache_pod {
+    use bytemuck_derive::{Pod, Zeroable};
+
+    /// Data stored in Flash
+    ///
+    /// The struct is stored as is, but aligned via `AlignedCache`. Care must be taken if new fields
+    /// are added, as the checksum mechanism will cause all stored values to be reset without
+    /// migration code.
+    #[derive(Copy, Clone, Pod, Zeroable)]
+    #[repr(C, packed)]
+    pub(super) struct Cache {
+        pub(super) calibration_m: f32,
+        pub(super) calibration_b: i32,
+    }
 }
+use cache_pod::Cache;
 // Ensure that we only read into and write from 4-byte aligned buffers
 type AlignedCache = Aligned<A32, Cache>;
 

@@ -50,7 +50,6 @@ pub(crate) async fn start(sd: &Softdevice) -> Result<Connection, AdvertiseError>
         timeout: Some(ADVERTISING_TIMEOUT_SEC * (1000 / 10)),
         // Primary PHY must be 1M
         primary_phy: Phy::M1,
-        secondary_phy: Phy::M2,
         // Empirically, -40dB definitely does not work and -4dB seems to work
         // There's probably some power savings to be gained here by lowering this further, but the
         // Nordic guidance suggests diminishing returns and I'd rather err on the side of

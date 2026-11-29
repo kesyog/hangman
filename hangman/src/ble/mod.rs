@@ -62,6 +62,8 @@ fn softdevice_config() -> nrf_softdevice::Config {
             p_value: ADVERTISED_NAME.as_ptr().cast_mut(),
             current_len: advertised_name_len,
             max_len: advertised_name_len,
+            // SAFETY: Zeroed `ble_gap_conn_sec_mode_t` encodes `sm = 0, lv = 0` (no write access),
+            // and `VLOC_STACK` copies the name into SoftDevice RAM without mutating `p_value`.
             write_perm: unsafe { core::mem::zeroed() },
             _bitfield_1: raw::ble_gap_cfg_device_name_t::new_bitfield_1(
                 raw::BLE_GATTS_VLOC_STACK as u8,

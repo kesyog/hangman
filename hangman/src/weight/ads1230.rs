@@ -158,14 +158,3 @@ impl<'d> SampleProducerMut for Ads1230<'d> {
         self.take_measurement(Followup::None).await.unwrap()
     }
 }
-
-impl<'d> SampleProducerMut for &mut Ads1230<'d> {
-    type Output = i32;
-
-    async fn sample(&mut self) -> Sample<<Ads1230<'d> as SampleProducerMut>::Output> {
-        if !self.is_powered() {
-            self.power_up().await;
-        }
-        self.take_measurement(Followup::None).await.unwrap()
-    }
-}

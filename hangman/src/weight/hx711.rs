@@ -128,14 +128,3 @@ impl<'d> SampleProducerMut for Hx711<'d> {
         self.take_measurement().await.unwrap()
     }
 }
-
-impl<'d> SampleProducerMut for &mut Hx711<'d> {
-    type Output = i32;
-
-    async fn sample(&mut self) -> Sample<<Hx711<'d> as SampleProducerMut>::Output> {
-        if !self.is_powered() {
-            self.power_up().await;
-        }
-        self.take_measurement().await.unwrap()
-    }
-}

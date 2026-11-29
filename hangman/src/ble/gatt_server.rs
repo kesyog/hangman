@@ -14,9 +14,7 @@
 
 extern crate alloc;
 
-use super::gatt_types::{
-    CalibrationCurve, ControlOpcode, DataOpcode, DataPoint, DATA_PAYLOAD_SIZE,
-};
+use super::gatt_types::{CalibrationCurve, ControlOpcode, DataOpcode, DataPoint};
 use super::MeasureChannel;
 use crate::{battery_voltage, weight};
 use alloc::boxed::Box;
@@ -63,12 +61,13 @@ fn notify_data(data: DataOpcode, connection: &Connection) -> Result<(), NotifyVa
 }
 
 /// Test function for sending out raw notifications
-#[allow(dead_code)]
+#[cfg(test)]
 fn raw_notify_data(
     opcode: u8,
     raw_payload: &[u8],
     connection: &Connection,
 ) -> Result<(), NotifyValueError> {
+    use super::gatt_types::DATA_PAYLOAD_SIZE;
     assert!(raw_payload.len() <= DATA_PAYLOAD_SIZE);
     let mut payload = [0; DATA_PAYLOAD_SIZE];
     payload[0..raw_payload.len()].copy_from_slice(raw_payload);
@@ -184,7 +183,7 @@ fn on_control_message(message: ControlOpcode, conn: &Connection, measure_ch: &Me
                 defmt::error!("Failed to notify calibration curve");
             }
         }
-        _ => (),
+        _ => defmt::warn!("Unsupported control opcode: {}", message),
     }
 }
 
