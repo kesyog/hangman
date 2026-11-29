@@ -94,10 +94,7 @@ fn on_control_message(message: ControlOpcode, conn: &Connection, measure_ch: &Me
                 let conn = conn.clone();
                 move |duration_since_start: Duration, measurement: f32| {
                     if notify_data(
-                        DataOpcode::Weight(
-                            measurement,
-                            u32::try_from(duration_since_start.as_micros()).unwrap(),
-                        ),
+                        DataOpcode::Weight(measurement, duration_since_start.as_micros() as u32),
                         &conn,
                     )
                     .is_err()

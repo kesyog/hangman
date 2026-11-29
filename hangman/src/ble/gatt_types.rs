@@ -20,6 +20,8 @@ use nrf_softdevice::ble::GattValue;
 pub(crate) const DATA_PAYLOAD_SIZE: usize = 12;
 pub(crate) type CalibrationCurve = [u8; 12];
 
+const _: () = assert!(env!("DEVICE_VERSION_NUMBER").len() <= DATA_PAYLOAD_SIZE);
+
 /// Convert an integer into an array of bytes with any zeros on the MSB side trimmed
 fn to_le_bytes_without_trailing_zeros<T: Into<u64>>(input: T) -> ArrayVec<u8, 8> {
     let input = input.into();
@@ -64,7 +66,7 @@ impl DataOpcode {
             DataOpcode::Weight(..) => 8,
             DataOpcode::ProgressorId(id) => to_le_bytes_without_trailing_zeros(*id).len() as u8,
             DataOpcode::LowPowerWarning => 0,
-            DataOpcode::AppVersion(version) => version.len() as u8,
+            DataOpcode::AppVersion(version) => version.len().min(DATA_PAYLOAD_SIZE) as u8,
             DataOpcode::CalibrationCurve(curve) => curve.len() as u8,
         }
     }
@@ -85,7 +87,8 @@ impl DataOpcode {
                 value[0..bytes.len()].copy_from_slice(&bytes);
             }
             DataOpcode::AppVersion(version) => {
-                value[0..version.len()].copy_from_slice(version);
+                let len = version.len().min(DATA_PAYLOAD_SIZE);
+                value[0..len].copy_from_slice(&version[..len]);
             }
             DataOpcode::CalibrationCurve(curve) => value = *curve,
         };
@@ -115,6 +118,7 @@ impl DataPoint {
     /// correctly formed.
     #[cfg(test)]
     pub(crate) fn from_parts(opcode: u8, length: u8, value: [u8; DATA_PAYLOAD_SIZE]) -> Self {
+        assert!(usize::from(length) <= DATA_PAYLOAD_SIZE);
         DataPoint {
             opcode,
             length,
@@ -143,8 +147,8 @@ impl GattValue for DataPoint {
     }
 
     fn to_gatt(&self) -> &[u8] {
-        let length = self.length + 2;
-        &bytemuck::bytes_of(self)[..length.into()]
+        let length = usize::from(self.length).min(DATA_PAYLOAD_SIZE) + 2;
+        &bytemuck::bytes_of(self)[..length]
     }
 }
 
