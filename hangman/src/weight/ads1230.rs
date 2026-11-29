@@ -61,18 +61,29 @@ impl<'d> Ads1230<'d> {
         matches!(self.state, PowerState::On)
     }
 
-    pub fn power_down(&mut self) {
+    fn enter_standby_pins(&mut self) {
         self.clock.set_high();
-        self.vdda_on.set_high();
         self.state = PowerState::Off;
     }
 
+    async fn wait_standby() {
+        // Wait >= t_STANDBY (20 us) so the ADS1230 latches Standby mode before SCLK can be
+        // pulled low by a subsequent power_up().
+        Timer::after(Duration::from_micros(25)).await;
+    }
+
+    pub async fn power_down(&mut self) {
+        self.enter_standby_pins();
+        self.vdda_on.set_high();
+        Self::wait_standby().await;
+    }
+
     pub async fn power_up(&mut self) {
-        self.clock.set_low();
         self.vdda_on.set_low();
         // Give plenty of time (relative to Proto1.0 RC time constants) for the analog supply
-        // voltage to settle
+        // voltage and REFP to settle before waking the ADS1230 via SCLK.
         Timer::after(Duration::from_micros(100)).await;
+        self.clock.set_low();
         self.state = PowerState::On;
     }
 
@@ -118,17 +129,23 @@ impl<'d> Ads1230<'d> {
                     delay.delay_us(1_u8);
                 }
                 if let Followup::StandbyAndOffsetCalibration = action {
-                    self.power_down();
+                    self.enter_standby_pins();
                 }
                 reading
             });
+            if let Followup::StandbyAndOffsetCalibration = action {
+                Self::wait_standby().await;
+            }
 
             // The ADS1230 gives a 20-bit signed reading, which is initially stored in a u32 container.
             // Unsigned for sane shifting and 32-bit because there is no u20 Rust primitive. Convert it
             // to a signed integer so that it is interpreted correctly.
             let value = hangman_utils::convert_signed_to_i32::<20>(raw_reading);
             // HX711 sometimes spontaneously returns -1 (0xFFFFFF)
-            if value == -1 && n_skips < 3 {
+            if !matches!(action, Followup::StandbyAndOffsetCalibration)
+                && value == -1
+                && n_skips < 3
+            {
                 n_skips += 1;
                 defmt::info!("Skipping -1 reading");
             } else {
@@ -143,6 +160,9 @@ impl<'d> Ads1230<'d> {
     }
 
     pub async fn schedule_offset_calibration(&mut self) {
+        if !self.is_powered() {
+            self.power_up().await;
+        }
         self.take_measurement(Followup::StandbyAndOffsetCalibration)
             .await;
     }
