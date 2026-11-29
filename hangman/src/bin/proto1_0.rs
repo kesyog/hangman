@@ -29,7 +29,9 @@ use embassy_nrf::{
     config::{Config, HfclkSource, LfclkSource},
     gpio::{self, Pin},
 };
-use embassy_sync::{channel::Channel, mutex::Mutex};
+use embassy_sync::{
+    blocking_mutex::raw::NoopRawMutex, channel::Channel, mutex::Mutex, signal::Signal,
+};
 use embassy_time::{Duration, Timer};
 use embedded_alloc::Heap;
 use hangman::{
@@ -140,26 +142,23 @@ async fn main(spawner: Spawner) -> ! {
     }));
 
     let mut adc = Ads1230::new(adc_data, adc_clock, vdda_on, delay);
+
+    // Power on the bridge/ADC briefly to sample battery voltage under load
+    adc.power_up().await;
+    let battery_voltage = battery_voltage::one_time_sample(p.SAADC, Irqs).await;
+    defmt::info!("Battery voltage: {=u32} mV", battery_voltage);
+    adc.power_down().await;
+
     adc.schedule_offset_calibration().await;
 
     let ch: &MeasureCommandChannel = make_static!(MeasureCommandChannel, Channel::new());
     spawner.must_spawn(weight::task_function(ch.receiver(), adc, sd));
 
-    // Sample battery voltage while sampling to get a reading under load
-    ch.sender()
-        .send(weight::Command::StartSampling(weight::SampleType::Raw(
-            None,
-        )))
-        .await;
-    let battery_voltage = battery_voltage::one_time_sample(p.SAADC, Irqs).await;
-    defmt::info!("Battery voltage: {=u32} mV", battery_voltage);
-    ch.sender().send(weight::Command::StopSampling).await;
-
     // This will run the offset calibration that we scheduled above
+    let sync = make_static!(Signal<NoopRawMutex, ()>, Signal::new());
     ch.sender().send(weight::Command::Tare).await;
-    // Allow time for tare to complete before starting advertising
-    // TODO: make this deterministic
-    Timer::after(Duration::from_millis(1000)).await;
+    ch.sender().send(weight::Command::Sync(sync)).await;
+    sync.wait().await;
 
     // Use SW1 = power button for wakeup
     let wakeup_button = Button::new(p.P0_09.degrade(), button::Polarity::ActiveLow, true);
