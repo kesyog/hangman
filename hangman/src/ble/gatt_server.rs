@@ -18,7 +18,8 @@ use super::gatt_types::{CalibrationCurve, ControlOpcode, DataOpcode, DataPoint};
 use super::MeasureChannel;
 use crate::{battery_voltage, weight};
 use alloc::boxed::Box;
-use embassy_time::Duration;
+use embassy_sync::{blocking_mutex::raw::NoopRawMutex, signal::Signal};
+use embassy_time::{Duration, Timer};
 use nrf_softdevice::ble::gatt_server::NotifyValueError;
 use nrf_softdevice::ble::Connection;
 use nrf_softdevice::Softdevice;
@@ -190,18 +191,22 @@ fn on_control_message(message: ControlOpcode, conn: &Connection, measure_ch: &Me
 /// Run gatt server until there is a disconnect
 pub(crate) async fn run(conn: &Connection, measure_ch: &MeasureChannel) {
     let server = Server::get();
+    let low_power_signal = Signal::<NoopRawMutex, ()>::new();
+    let mut low_power_notified = false;
 
-    nrf_softdevice::ble::gatt_server::run(conn, server, |e| match e {
+    let server_fut = nrf_softdevice::ble::gatt_server::run(conn, server, |e| match e {
         ServerEvent::Progressor(e) => match e {
             ProgressorServiceEvent::ControlWrite(value) => {
                 if battery_voltage::is_low() {
-                    defmt::error!("Low battery warning");
-                    if notify_data(DataOpcode::LowPowerWarning, conn).is_err() {
-                        defmt::error!("Failed to notify low power warning");
-                    };
-                    if conn.disconnect().is_err() {
-                        defmt::error!("Failed to disconnect");
+                    if !low_power_notified {
+                        low_power_notified = true;
+                        defmt::error!("Low battery warning");
+                        if notify_data(DataOpcode::LowPowerWarning, conn).is_err() {
+                            defmt::error!("Failed to notify low power warning");
+                        }
+                        low_power_signal.signal(());
                     }
+                    return;
                 }
                 on_control_message(value, conn, measure_ch);
             }
@@ -209,6 +214,17 @@ pub(crate) async fn run(conn: &Connection, measure_ch: &MeasureChannel) {
                 defmt::debug!("DataCccdWrite: {}", notifications);
             }
         },
-    })
-    .await;
+    });
+
+    let disconnect_fut = async {
+        low_power_signal.wait().await;
+        // Allow queued LowPowerWarning notification time to flush before disconnecting.
+        Timer::after(Duration::from_millis(200)).await;
+        if conn.disconnect().is_err() {
+            defmt::error!("Failed to disconnect");
+        }
+        core::future::pending::<()>().await;
+    };
+
+    embassy_futures::select::select(server_fut, disconnect_fut).await;
 }
