@@ -74,18 +74,24 @@ impl<'d> Hx711<'d> {
             self.data.wait_for_low().await;
             let timestamp = Instant::now();
             let mut delay = self.delay.lock().await;
+            let read_start = Instant::now();
 
-            // Use a critical section to minimize the chance of interrupts causing unexpected delays
-            // We're still at the mercy of the Softdevice, but there's no escaping that
+            // Use a critical section to minimize the chance of interrupts causing unexpected delays.
+            // Keep PD_SCK high brief (~350 ns) so SoftDevice preemption is unlikely to hold PD_SCK
+            // high >= 60 us (which powers down the HX711). Derive cycle count from HFCLK_FREQ (fixed
+            // at 64 MHz on nRF52) because embedded-hal's delay_us has 1 us minimum resolution.
+            const CLOCK_HIGH_NS: u32 = 350;
+            const HIGH_CYCLES: u32 =
+                (crate::blocking_hal::clocks::HFCLK_FREQ / 1_000_000) * CLOCK_HIGH_NS / 1_000;
             let raw_reading = critical_section::with(|_| {
                 let mut reading = 0;
                 for i in (0..24).rev() {
                     self.clock.set_high();
-                    delay.delay_us(1_u8);
+                    // >= 200 ns min high time (T3) and <= 100 ns DOUT settle (T2)
+                    cortex_m::asm::delay(HIGH_CYCLES);
                     if self.data.is_high() {
                         reading |= 1 << i;
                     }
-                    delay.delay_us(1_u8);
                     self.clock.set_low();
                     delay.delay_us(1_u8);
                 }
@@ -97,12 +103,20 @@ impl<'d> Hx711<'d> {
                 let n_pulses = 1;
                 for _ in 0..n_pulses {
                     self.clock.set_high();
-                    delay.delay_us(1_u8);
+                    cortex_m::asm::delay(HIGH_CYCLES);
                     self.clock.set_low();
                     delay.delay_us(1_u8);
                 }
                 reading
             });
+            drop(delay);
+
+            if read_start.elapsed() >= Duration::from_micros(100) {
+                defmt::warn!("HX711 read preempted; discarding sample and resetting");
+                self.power_down().await;
+                self.power_up().await;
+                continue;
+            }
 
             // The HX711 gives a 24-bit signed reading, which is initially stored in a u32 container.
             // Unsigned for sane shifting and 32-bit because there is no u24 Rust primitive. Convert it
@@ -113,7 +127,7 @@ impl<'d> Hx711<'d> {
                 n_skips += 1;
                 defmt::warn!("Skipping -1 reading");
             } else {
-                defmt::trace!("Raw = {=u32:X}", value);
+                defmt::trace!("Raw = 0x{=u32:X}", raw_reading);
                 return Some(Sample { timestamp, value });
             }
         }
