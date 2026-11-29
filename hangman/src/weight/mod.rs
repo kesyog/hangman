@@ -26,8 +26,9 @@ use crate::nonvolatile::Nvm;
 pub use ads1230::Ads1230;
 use alloc::boxed::Box;
 use core::ops::DerefMut;
-use embassy_sync::blocking_mutex::raw::RawMutex;
+use embassy_sync::blocking_mutex::raw::{NoopRawMutex, RawMutex};
 use embassy_sync::mutex::Mutex;
+use embassy_sync::signal::Signal;
 use embassy_time::{Duration, Instant};
 pub use hx711::Hx711;
 use once_cell::sync::OnceCell;
@@ -58,6 +59,8 @@ pub enum Command {
     Tare,
     AddCalibrationPoint(f32),
     SaveCalibration,
+    /// Signals once all previously queued commands have finished executing.
+    Sync(&'static Signal<NoopRawMutex, ()>),
 }
 
 impl defmt::Format for Command {
@@ -79,6 +82,7 @@ impl defmt::Format for Command {
                 defmt::write!(fmt, "AddCalibrationPoint: {=f32}", known_weight);
             }
             Command::SaveCalibration => defmt::write!(fmt, "SaveCalibration"),
+            Command::Sync(_) => defmt::write!(fmt, "Sync"),
         }
     }
 }

@@ -125,6 +125,9 @@ async fn handle_command(cmd: Command, context: &mut MeasurementContext, adc: &Sh
                 defmt::error!("Not enough data points to calibrate");
             }
         }
+        Command::Sync(signal) => {
+            signal.signal(());
+        }
     }
 }
 
