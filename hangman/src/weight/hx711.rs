@@ -14,8 +14,8 @@
 
 /// Hx711 driver using embassy_nrf-friendly types
 use super::{Sample, SampleProducerMut};
-use crate::{SharedDelay, blocking_hal::prelude::_embedded_hal_blocking_delay_DelayUs};
-use embassy_nrf::gpio::{AnyPin, Input, Output};
+use crate::{HFCLK_FREQ_HZ, SharedDelay};
+use embassy_nrf::gpio::{Input, Output};
 use embassy_time::{Duration, Instant, Timer};
 
 enum PowerState {
@@ -24,18 +24,14 @@ enum PowerState {
 }
 
 pub struct Hx711<'d> {
-    data: Input<'d, AnyPin>,
-    clock: Output<'d, AnyPin>,
+    data: Input<'d>,
+    clock: Output<'d>,
     state: PowerState,
     delay: &'static SharedDelay,
 }
 
 impl<'d> Hx711<'d> {
-    pub fn new(
-        data: Input<'d, AnyPin>,
-        mut clock: Output<'d, AnyPin>,
-        delay: &'static SharedDelay,
-    ) -> Self {
+    pub fn new(data: Input<'d>, mut clock: Output<'d>, delay: &'static SharedDelay) -> Self {
         clock.set_high();
         Self {
             data,
@@ -78,11 +74,10 @@ impl<'d> Hx711<'d> {
 
             // Use a critical section to minimize the chance of interrupts causing unexpected delays.
             // Keep PD_SCK high brief (~350 ns) so SoftDevice preemption is unlikely to hold PD_SCK
-            // high >= 60 us (which powers down the HX711). Derive cycle count from HFCLK_FREQ (fixed
-            // at 64 MHz on nRF52) because embedded-hal's delay_us has 1 us minimum resolution.
+            // high >= 60 us (which powers down the HX711). Derive cycle count from HFCLK_FREQ_HZ
+            // (fixed at 64 MHz on nRF52) because SysTick's delay_us has 1 us resolution.
             const CLOCK_HIGH_NS: u32 = 350;
-            const HIGH_CYCLES: u32 =
-                (crate::blocking_hal::clocks::HFCLK_FREQ / 1_000_000) * CLOCK_HIGH_NS / 1_000;
+            const HIGH_CYCLES: u32 = (HFCLK_FREQ_HZ / 1_000_000) * CLOCK_HIGH_NS / 1_000;
             let raw_reading = critical_section::with(|_| {
                 let mut reading = 0;
                 for i in (0..24).rev() {
@@ -93,7 +88,7 @@ impl<'d> Hx711<'d> {
                         reading |= 1 << i;
                     }
                     self.clock.set_low();
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                 }
 
                 // Additional pulses
@@ -105,7 +100,7 @@ impl<'d> Hx711<'d> {
                     self.clock.set_high();
                     cortex_m::asm::delay(HIGH_CYCLES);
                     self.clock.set_low();
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                 }
                 reading
             });

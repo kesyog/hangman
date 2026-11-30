@@ -21,20 +21,19 @@ compile_error!("Proto 0.0 uses nRF52840");
 
 extern crate alloc;
 
-use blocking_hal::Delay as SysTickDelay;
 use defmt_rtt as _;
 use embassy_executor::Spawner;
 use embassy_nrf::{
     config::{Config, HfclkSource, LfclkSource},
-    gpio::{self, Pin},
+    gpio,
     usb::vbus_detect::SoftwareVbusDetect,
 };
 use embassy_sync::{
     blocking_mutex::raw::NoopRawMutex, channel::Channel, mutex::Mutex, signal::Signal,
 };
-use embedded_alloc::Heap;
+use embedded_alloc::LlffHeap as Heap;
 use hangman::{
-    MeasureCommandChannel, SharedDelay, battery_voltage, ble, blocking_hal,
+    HFCLK_FREQ_HZ, MeasureCommandChannel, SharedDelay, SysTickDelay, battery_voltage, ble,
     button::{self, Button},
     make_static, pac, util,
     weight::{self, Hx711},
@@ -82,26 +81,28 @@ async fn main(spawner: Spawner) -> ! {
     defmt::println!("Start {=str}!", core::env!("CARGO_BIN_NAME"));
     unsafe {
         HEAP.init(cortex_m_rt::heap_start() as usize, HEAP_SIZE);
-        let reset_reason: u32 = (*pac::POWER::ptr()).resetreas.read().bits();
-        defmt::info!("Reset reason: {=u32:X}", reset_reason);
         // Reset certain GPIO settings that are retained through system OFF and interfere with the
         // HAL
         util::disable_all_gpio_sense();
     }
+    let reset_reason: u32 = pac::POWER.resetreas().read().0;
+    defmt::info!("Reset reason: {=u32:X}", reset_reason);
     weight::init(weight::Config {
         sampling_interval_hz: 80,
     });
 
     let p = embassy_nrf::init(config());
-    let syst = pac::CorePeripherals::take().unwrap().SYST;
-    let delay: &'static SharedDelay =
-        make_static!(SharedDelay, Mutex::new(SysTickDelay::new(syst)));
+    let syst = cortex_m::Peripherals::take().unwrap().SYST;
+    let delay: &'static SharedDelay = make_static!(
+        SharedDelay,
+        Mutex::new(SysTickDelay::new(syst, HFCLK_FREQ_HZ))
+    );
 
     // orange DATA 0.17
-    let hx711_data = gpio::Input::new(p.P0_17.degrade(), gpio::Pull::None);
+    let hx711_data = gpio::Input::new(p.P0_17, gpio::Pull::None);
     // yellow CLK 0.20
     let hx711_clock = gpio::Output::new(
-        p.P0_20.degrade(),
+        p.P0_20,
         // Set high initially to power down chip
         gpio::Level::High,
         gpio::OutputDrive::Standard,
@@ -115,7 +116,7 @@ async fn main(spawner: Spawner) -> ! {
         make_static!(SoftwareVbusDetect, SoftwareVbusDetect::new(true, true));
 
     let sd = ble::init_softdevice();
-    spawner.must_spawn(softdevice_task(sd, usb_detect_ref));
+    spawner.spawn(softdevice_task(sd, usb_detect_ref).unwrap());
 
     // It's recommended to start the SoftDevice before doing anything else
     embassy_futures::yield_now().await;
@@ -135,7 +136,7 @@ async fn main(spawner: Spawner) -> ! {
     hx711.power_down().await;
 
     let ch: &MeasureCommandChannel = make_static!(MeasureCommandChannel, Channel::new());
-    spawner.must_spawn(weight::task_function(ch.receiver(), hx711, sd));
+    spawner.spawn(weight::task_function(ch.receiver(), hx711, sd).unwrap());
 
     let sync = make_static!(Signal<NoopRawMutex, ()>, Signal::new());
     ch.sender().send(weight::Command::Tare).await;
@@ -143,8 +144,8 @@ async fn main(spawner: Spawner) -> ! {
     sync.wait().await;
 
     // Use SW1 = power button for wakeup
-    let wakeup_button = Button::new(p.P0_29.degrade(), button::Polarity::ActiveLow, true);
-    spawner.must_spawn(ble::task_fn(sd, ch.sender(), wakeup_button));
+    let wakeup_button = Button::new(p.P0_29, button::Polarity::ActiveLow, true);
+    spawner.spawn(ble::task_fn(sd, ch.sender(), wakeup_button).unwrap());
 
     loop {
         core::future::pending::<()>().await;

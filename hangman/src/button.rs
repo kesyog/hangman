@@ -14,9 +14,10 @@
 
 use crate::pac::{
     self,
-    p0::{PIN_CNF, RegisterBlock},
+    gpio::{Gpio, vals::Sense},
 };
-use embassy_nrf::gpio::{AnyPin, Input, Pin, Port, Pull};
+use embassy_nrf::Peri;
+use embassy_nrf::gpio::{Input, Pin, Port, Pull};
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Polarity {
@@ -25,14 +26,14 @@ pub enum Polarity {
 }
 
 pub struct Button {
-    input: Input<'static, AnyPin>,
+    input: Input<'static>,
     polarity: Polarity,
     port: Port,
     pin_number: u8,
 }
 
 impl Button {
-    pub fn new(pin: AnyPin, polarity: Polarity, pull: bool) -> Self {
+    pub fn new(pin: Peri<'static, impl Pin>, polarity: Polarity, pull: bool) -> Self {
         let port = pin.port();
         let pin_number = pin.pin();
         let input = match polarity {
@@ -60,17 +61,12 @@ impl Button {
         }
     }
 
-    unsafe fn steal_port(&self) -> &'static RegisterBlock {
+    fn port_regs(&self) -> Gpio {
         match self.port {
-            Port::Port0 => unsafe { &(*pac::P0::ptr()) },
+            Port::Port0 => pac::P0,
             #[cfg(feature = "nrf52840")]
-            Port::Port1 => unsafe { &(*pac::P1::ptr()) },
+            Port::Port1 => pac::P1,
         }
-    }
-
-    unsafe fn steal_pin_cnf(&self) -> &'static PIN_CNF {
-        let port = unsafe { self.steal_port() };
-        &port.pin_cnf[usize::from(self.pin_number)]
     }
 
     /// Enable pin sensing mechanism (SENSE) for button's pin. Useful for allowing button to wake
@@ -81,10 +77,12 @@ impl Button {
     /// This breaks invariants in the embassy hal's GPIO driver. One should disable the sense line
     /// before using the embassy hal's GPIO driver, including pin re-initialization after wakeup.
     pub unsafe fn enable_sense(&mut self) {
-        let cfg = unsafe { self.steal_pin_cnf() };
-        match self.polarity {
-            Polarity::ActiveLow => cfg.modify(|_, w| w.sense().low()),
-            Polarity::ActiveHigh => cfg.modify(|_, w| w.sense().high()),
-        }
+        let sense = match self.polarity {
+            Polarity::ActiveLow => Sense::Low,
+            Polarity::ActiveHigh => Sense::High,
+        };
+        self.port_regs()
+            .pin_cnf(usize::from(self.pin_number))
+            .modify(|w| w.set_sense(sense));
     }
 }

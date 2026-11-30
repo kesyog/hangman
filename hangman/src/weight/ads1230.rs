@@ -14,8 +14,8 @@
 
 /// Ads1230 driver using embassy_nrf-friendly types
 use super::{Sample, SampleProducerMut};
-use crate::{SharedDelay, blocking_hal::prelude::_embedded_hal_blocking_delay_DelayUs};
-use embassy_nrf::gpio::{AnyPin, Input, Output};
+use crate::SharedDelay;
+use embassy_nrf::gpio::{Input, Output};
 use embassy_time::Instant;
 use embassy_time::{Duration, Timer};
 
@@ -33,18 +33,18 @@ enum Followup {
 }
 
 pub struct Ads1230<'d> {
-    data: Input<'d, AnyPin>,
-    clock: Output<'d, AnyPin>,
-    vdda_on: Output<'d, AnyPin>,
+    data: Input<'d>,
+    clock: Output<'d>,
+    vdda_on: Output<'d>,
     state: PowerState,
     delay: &'static SharedDelay,
 }
 
 impl<'d> Ads1230<'d> {
     pub fn new(
-        data: Input<'d, AnyPin>,
-        mut clock: Output<'d, AnyPin>,
-        vdda_on: Output<'d, AnyPin>,
+        data: Input<'d>,
+        mut clock: Output<'d>,
+        vdda_on: Output<'d>,
         delay: &'static SharedDelay,
     ) -> Self {
         clock.set_high();
@@ -105,13 +105,13 @@ impl<'d> Ads1230<'d> {
                 let mut reading = 0;
                 for i in (0..20).rev() {
                     self.clock.set_high();
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                     if self.data.is_high() {
                         reading |= 1 << i;
                     }
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                     self.clock.set_low();
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                 }
 
                 // Additional pulses
@@ -124,9 +124,9 @@ impl<'d> Ads1230<'d> {
                 };
                 for _ in 0..n_followup_pulses {
                     self.clock.set_high();
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                     self.clock.set_low();
-                    delay.delay_us(1_u8);
+                    delay.delay_us(1);
                 }
                 if let Followup::StandbyAndOffsetCalibration = action {
                     self.enter_standby_pins();

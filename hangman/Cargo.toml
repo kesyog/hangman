@@ -8,40 +8,38 @@ edition = "2024"
 aligned = "0.4"
 arrayvec = { version = "0.7", default-features = false }
 as-slice = "0.2"
-bytemuck = "1.14"
-bytemuck_derive = "1.5"
+bytemuck = "1.25"
+bytemuck_derive = "1.12"
 cfg-if = "1"
 cortex-m = "0.7"
 cortex-m-rt = "0.7"
 crc = "3"
 critical-section = "1"
-defmt = { version = "0.3" }
-defmt-rtt = { version = "0.4" }
-embassy-executor = { version = "0.5", features = ["arch-cortex-m", "defmt", "executor-thread"] }
+defmt = { version = "1.2" }
+defmt-rtt = { version = "1.3" }
+embassy-executor = { version = "0.10", features = ["platform-cortex-m", "defmt", "executor-thread"] }
 embassy-futures = { version = "0.1", features = ["defmt"] }
-embassy-nrf = { version = "0.1", features = ["unstable-pac", "time-driver-rtc1", "gpiote", "defmt"] }
-embassy-sync = { version = "0.5", features = ["defmt"] }
-embassy-time = { version = "0.3", features = ["generic-queue-8", "defmt"] }
-embassy-usb = { version = "0.1", features = ["defmt"], optional = true}
-embedded-alloc = "0.5"
+embassy-nrf = { version = "0.11", features = ["unstable-pac", "time-driver-rtc1", "gpiote", "defmt"] }
+embassy-sync = { version = "0.8", features = ["defmt"] }
+embassy-time = { version = "0.5", features = ["generic-queue-8", "defmt"] }
+embassy-usb = { version = "0.6", features = ["defmt"], optional = true }
+embedded-alloc = { version = "0.7", default-features = false, features = ["llff"] }
 embedded-storage = "0.3"
 embedded-storage-async = "0.4"
 hangman-utils = { path = "../hangman_utils" }
 hex = { version = "0.4", default-features = false }
 median = { version = "0.3", default-features = false }
-nrf-softdevice = { version = "0.1", features = ["s113", "ble-gatt-server", "ble-peripheral", "critical-section-impl", "defmt"] }
-nrf52832-hal = { version = "0.16", default-features = false, optional = true }
-nrf52840-hal = { version = "0.16", default-features = false, optional = true }
+nrf-softdevice = { git = "https://github.com/embassy-rs/nrf-softdevice", features = ["s113", "ble-gatt-server", "ble-peripheral", "critical-section-impl", "defmt"] }
 num = { version = "0.4", default-features = false }
-once_cell = { version = "1.18", default-features = false, features = ["critical-section"] }
-panic-probe = { version = "0.3", features = ["print-defmt"] }
-static_cell = { version = "2", features = ["nightly"] }
-typenum = "1.17"
+once_cell = { version = "1.21", default-features = false, features = ["critical-section"] }
+panic-probe = { version = "1.0", features = ["print-defmt"] }
+static_cell = "2.1"
+typenum = "1.20"
 
 [features]
 console = ["dep:embassy-usb"]
-nrf52832 = ["dep:nrf52832-hal", "nrf-softdevice/nrf52832", "embassy-nrf/nrf52832", "embassy-nrf/nfc-pins-as-gpio"]
-nrf52840 = ["dep:nrf52840-hal", "nrf-softdevice/nrf52840", "embassy-nrf/nrf52840"]
+nrf52832 = ["nrf-softdevice/nrf52832", "embassy-nrf/nrf52832", "embassy-nrf/nfc-pins-as-gpio"]
+nrf52840 = ["nrf-softdevice/nrf52840", "embassy-nrf/nrf52840"]
 default = ["nrf52832"]
 
 [profile.release]

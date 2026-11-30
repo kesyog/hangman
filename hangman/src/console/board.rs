@@ -14,6 +14,7 @@
 
 use super::{Driver, UsbDriver};
 use crate::make_static;
+use embassy_nrf::Peri;
 use embassy_nrf::interrupt::{InterruptExt, Priority, typelevel::Binding};
 use embassy_nrf::peripherals::USBD;
 use embassy_nrf::usb::InterruptHandler;
@@ -22,7 +23,7 @@ use embassy_usb::UsbDevice;
 use embassy_usb::class::cdc_acm::{CdcAcmClass, State};
 
 pub fn setup_usb(
-    usbd: USBD,
+    usbd: Peri<'static, USBD>,
     irqs: impl Binding<embassy_nrf::interrupt::typelevel::USBD, InterruptHandler<USBD>> + 'static,
     usb_detect_ref: &'static SoftwareVbusDetect,
 ) -> (
@@ -35,7 +36,7 @@ pub fn setup_usb(
     // Create the driver, from the HAL.
     let driver = Driver::new(usbd, irqs, usb_detect_ref);
 
-    // Create embassy-usb Config
+    // Create embassy-usb Config (composite IAD defaults 0xEF/0x02/0x01 work out of the box on Windows)
     let mut config = embassy_usb::Config::new(0xc0de, 0xcafe);
     config.manufacturer = Some("Kes LLC");
     config.product = Some("KesOMatic");
@@ -43,17 +44,7 @@ pub fn setup_usb(
     config.max_power = 100;
     config.max_packet_size_0 = 64;
 
-    // Required for windows compatiblity.
-    // https://developer.nordicsemi.com/nRF_Connect_SDK/doc/1.9.1/kconfig/CONFIG_CDC_ACM_IAD.html#help
-    //config.device_class = 0x02;
-    //config.device_sub_class = 0x02;
-    /*
-    config.device_protocol = 0x01;
-    config.composite_with_iads = true;
-    */
-
     struct Resources {
-        device_descriptor: [u8; 256],
         config_descriptor: [u8; 256],
         bos_descriptor: [u8; 256],
         msos_descriptor: [u8; 256],
@@ -63,7 +54,6 @@ pub fn setup_usb(
     let res: &mut Resources = make_static!(
         Resources,
         Resources {
-            device_descriptor: [0; 256],
             config_descriptor: [0; 256],
             bos_descriptor: [0; 256],
             msos_descriptor: [0; 256],
@@ -76,7 +66,6 @@ pub fn setup_usb(
     let mut builder = embassy_usb::Builder::new(
         driver,
         config,
-        &mut res.device_descriptor,
         &mut res.config_descriptor,
         &mut res.bos_descriptor,
         &mut res.msos_descriptor,

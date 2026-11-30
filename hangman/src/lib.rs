@@ -25,7 +25,7 @@ pub mod sleep;
 pub mod util;
 pub mod weight;
 
-use blocking_hal::Delay as SysTickDelay;
+pub use cortex_m::delay::Delay as SysTickDelay;
 pub use embassy_nrf::pac;
 use embassy_sync::{
     blocking_mutex::raw::NoopRawMutex,
@@ -34,11 +34,10 @@ use embassy_sync::{
 };
 
 use nrf_softdevice as _;
-#[cfg(feature = "nrf52832")]
-pub use nrf52832_hal as blocking_hal;
-#[cfg(feature = "nrf52840")]
-pub use nrf52840_hal as blocking_hal;
 use panic_probe as _;
+
+/// Fixed CPU/HFCLK frequency (64 MHz) on all nRF52 devices.
+pub const HFCLK_FREQ_HZ: u32 = 64_000_000;
 
 #[cfg(all(feature = "nrf52832", feature = "nrf52840"))]
 compile_error!("features `nrf52832` and `nrf52840` are mutually exclusive");
@@ -58,8 +57,7 @@ pub const MEASURE_COMMAND_CHANNEL_SIZE: usize = 5;
 pub type MeasureCommandReceiver =
     Receiver<'static, NoopRawMutex, weight::Command, MEASURE_COMMAND_CHANNEL_SIZE>;
 
-/// Re-implementation of static_cell::make_static, which is broken on latest nightly
-/// https://github.com/embassy-rs/static-cell/issues/16
+/// Stable-Rust equivalent of `static_cell::make_static!` without requiring `#![feature(type_alias_impl_trait)]`
 #[macro_export]
 macro_rules! make_static {
     ($t:ty, $val:expr) => ($crate::make_static!($t, $val,));

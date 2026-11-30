@@ -25,10 +25,10 @@ use defmt_rtt as _;
 use embassy_executor::Spawner;
 use embassy_nrf::{
     config::{Config, HfclkSource, LfclkSource},
-    gpio::{self, Pin},
+    gpio,
 };
 use embassy_time::{Duration, Timer};
-use embedded_alloc::Heap;
+use embedded_alloc::LlffHeap as Heap;
 use hangman::{ble, pac};
 use nrf_softdevice::{self as _, Softdevice};
 use panic_probe as _;
@@ -60,24 +60,20 @@ async fn main(spawner: Spawner) -> ! {
     defmt::println!("Start {=str}!", core::env!("CARGO_BIN_NAME"));
     unsafe {
         HEAP.init(cortex_m_rt::heap_start() as usize, HEAP_SIZE);
-        let reset_reason: u32 = (*pac::POWER::ptr()).resetreas.read().bits();
-        defmt::info!("Reset reason: {=u32:X}", reset_reason);
     }
+    let reset_reason: u32 = pac::POWER.resetreas().read().0;
+    defmt::info!("Reset reason: {=u32:X}", reset_reason);
 
     let p = embassy_nrf::init(config());
 
     let sd = ble::init_softdevice();
-    spawner.must_spawn(softdevice_task(sd));
+    spawner.spawn(softdevice_task(sd).unwrap());
 
     // It's recommended to start the SoftDevice before doing anything else
     embassy_futures::yield_now().await;
 
     // Green LED
-    let mut led = gpio::Output::new(
-        p.P0_06.degrade(),
-        gpio::Level::Low,
-        gpio::OutputDrive::Standard,
-    );
+    let mut led = gpio::Output::new(p.P0_06, gpio::Level::Low, gpio::OutputDrive::Standard);
 
     defmt::info!("Toggling LED");
     loop {

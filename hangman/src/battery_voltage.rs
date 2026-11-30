@@ -16,7 +16,7 @@
 //!
 //! To ensure SAADC is only initialized once, this module exposes a single-shot startup sample.
 
-use embassy_nrf::Peripheral;
+use embassy_nrf::Peri;
 use embassy_nrf::interrupt::{InterruptExt, Priority, typelevel::Binding};
 use embassy_nrf::peripherals::SAADC;
 use embassy_nrf::saadc::{
@@ -42,18 +42,18 @@ const CRITICAL_BATTERY_THRESHOLD_MV: u32 = 2700;
 ///
 /// Should only be called once
 pub async fn one_time_sample(
-    adc_peripheral: impl Peripheral<P = SAADC>,
+    adc_peripheral: Peri<'static, SAADC>,
     irqs: impl Binding<embassy_nrf::interrupt::typelevel::SAADC, InterruptHandler>,
 ) -> u32 {
     let mut channel_config = ChannelConfig::single_ended(VddInput);
-    channel_config.gain = Gain::GAIN1_6;
-    channel_config.resistor = Resistor::BYPASS;
+    channel_config.gain = Gain::Gain1_6;
+    channel_config.resistor = Resistor::Bypass;
     // 0.6V internal reference
-    channel_config.reference = Reference::INTERNAL;
+    channel_config.reference = Reference::Internal;
 
     let mut config = Config::default();
-    config.resolution = Resolution::_14BIT;
-    config.oversample = Oversample::OVER256X;
+    config.resolution = Resolution::_14bit;
+    config.oversample = Oversample::Over256x;
 
     // Interrupt priority levels 0, 1, and 4 are reserved for the SoftDevice
     embassy_nrf::interrupt::SAADC.set_priority(Priority::P5);

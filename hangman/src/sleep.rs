@@ -58,16 +58,17 @@ pub async unsafe fn system_off(mut wakeup_button: Button) -> ! {
     // SAFETY:
     // * We have exclusive control of the button
     // * There are no pending GPIO events
-    critical_section::with(|_| unsafe {
-        let gpiote = &(*pac::GPIOTE::ptr());
-        gpiote.intenclr.write(|w| w.port().clear());
-        gpiote.events_port.reset();
+    critical_section::with(|_| {
+        pac::GPIOTE.intenclr(0).write(|w| w.set_port(true));
+        pac::GPIOTE.events_port(0).write_value(0);
 
-        util::disable_all_gpio_sense();
-        wakeup_button.enable_sense();
-        (*pac::P0::ptr()).latch.write(|w| w.bits(0xFFFFFFFF));
+        unsafe {
+            util::disable_all_gpio_sense();
+            wakeup_button.enable_sense();
+        }
+        pac::P0.latch().write(|w| w.0 = 0xFFFFFFFF);
         #[cfg(feature = "nrf52840")]
-        (*pac::P1::ptr()).latch.write(|w| w.bits(0xFFFF));
+        pac::P1.latch().write(|w| w.0 = 0xFFFF);
     });
 
     let err = unsafe { nrf_softdevice::raw::sd_power_system_off() };

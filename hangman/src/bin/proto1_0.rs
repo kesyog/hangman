@@ -22,20 +22,19 @@ compile_error!("Proto 1.0 uses nRF52832");
 extern crate alloc;
 
 use alloc::boxed::Box;
-use blocking_hal::Delay as SysTickDelay;
 use defmt_rtt as _;
 use embassy_executor::Spawner;
 use embassy_nrf::{
     config::{Config, HfclkSource, LfclkSource},
-    gpio::{self, Pin},
+    gpio,
 };
 use embassy_sync::{
     blocking_mutex::raw::NoopRawMutex, channel::Channel, mutex::Mutex, signal::Signal,
 };
 use embassy_time::{Duration, Timer};
-use embedded_alloc::Heap;
+use embedded_alloc::LlffHeap as Heap;
 use hangman::{
-    MeasureCommandChannel, SharedDelay, battery_voltage, ble, blocking_hal,
+    HFCLK_FREQ_HZ, MeasureCommandChannel, SharedDelay, SysTickDelay, battery_voltage, ble,
     button::{self, Button},
     make_static, pac, sleep, util,
     weight::{self, Ads1230},
@@ -83,23 +82,25 @@ async fn main(spawner: Spawner) -> ! {
     defmt::println!("Start {=str}!", core::env!("CARGO_BIN_NAME"));
     unsafe {
         HEAP.init(cortex_m_rt::heap_start() as usize, HEAP_SIZE);
-        let reset_reason: u32 = (*pac::POWER::ptr()).resetreas.read().bits();
-        defmt::info!("Reset reason: {=u32:X}", reset_reason);
         // Reset certain GPIO settings that are retained through system OFF and interfere with the
         // HAL
         util::disable_all_gpio_sense();
     }
+    let reset_reason: u32 = pac::POWER.resetreas().read().0;
+    defmt::info!("Reset reason: {=u32:X}", reset_reason);
     weight::init(weight::Config {
         sampling_interval_hz: 80,
     });
 
     let p = embassy_nrf::init(config());
-    let syst = pac::CorePeripherals::take().unwrap().SYST;
-    let delay: &'static SharedDelay =
-        make_static!(SharedDelay, Mutex::new(SysTickDelay::new(syst)));
+    let syst = cortex_m::Peripherals::take().unwrap().SYST;
+    let delay: &'static SharedDelay = make_static!(
+        SharedDelay,
+        Mutex::new(SysTickDelay::new(syst, HFCLK_FREQ_HZ))
+    );
 
     let sd = ble::init_softdevice();
-    spawner.must_spawn(softdevice_task(sd));
+    spawner.spawn(softdevice_task(sd).unwrap());
 
     // It's recommended to start the SoftDevice before doing anything else
     embassy_futures::yield_now().await;
@@ -113,14 +114,10 @@ async fn main(spawner: Spawner) -> ! {
     };
 
     // Enable analog supply and ADC
-    let vdda_on = gpio::Output::new(
-        p.P0_13.degrade(),
-        gpio::Level::High,
-        gpio::OutputDrive::Standard,
-    );
-    let adc_data = gpio::Input::new(p.P0_20.degrade(), gpio::Pull::None);
+    let vdda_on = gpio::Output::new(p.P0_13, gpio::Level::High, gpio::OutputDrive::Standard);
+    let adc_data = gpio::Input::new(p.P0_20, gpio::Pull::None);
     let adc_clock = gpio::Output::new(
-        p.P0_18.degrade(),
+        p.P0_18,
         // Set high initially to power down chip
         gpio::Level::High,
         gpio::OutputDrive::Standard,
@@ -129,11 +126,7 @@ async fn main(spawner: Spawner) -> ! {
     // Not supposed to power up the ADS1230 until at least 10us after the power supplies have come
     // up. Insert a delay to be safe.
     Timer::after(Duration::from_micros(10)).await;
-    let mut pwdn = gpio::Output::new(
-        p.P0_03.degrade(),
-        gpio::Level::High,
-        gpio::OutputDrive::Standard,
-    );
+    let mut pwdn = gpio::Output::new(p.P0_03, gpio::Level::High, gpio::OutputDrive::Standard);
 
     sleep::register_system_off_callback(Box::new(move || {
         // Power down ADC
@@ -151,7 +144,7 @@ async fn main(spawner: Spawner) -> ! {
     adc.schedule_offset_calibration().await;
 
     let ch: &MeasureCommandChannel = make_static!(MeasureCommandChannel, Channel::new());
-    spawner.must_spawn(weight::task_function(ch.receiver(), adc, sd));
+    spawner.spawn(weight::task_function(ch.receiver(), adc, sd).unwrap());
 
     // This will run the offset calibration that we scheduled above
     let sync = make_static!(Signal<NoopRawMutex, ()>, Signal::new());
@@ -160,8 +153,8 @@ async fn main(spawner: Spawner) -> ! {
     sync.wait().await;
 
     // Use SW1 = power button for wakeup
-    let wakeup_button = Button::new(p.P0_09.degrade(), button::Polarity::ActiveLow, true);
-    spawner.must_spawn(ble::task_fn(sd, ch.sender(), wakeup_button));
+    let wakeup_button = Button::new(p.P0_09, button::Polarity::ActiveLow, true);
+    spawner.spawn(ble::task_fn(sd, ch.sender(), wakeup_button).unwrap());
 
     loop {
         core::future::pending::<()>().await;

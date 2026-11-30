@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::pac;
+use crate::pac::{self, gpio::vals::Sense};
 
 /// Disable pin sensing mechanism (SENSE) for all GPIO pins, matching the default on-reset state.
 ///
@@ -22,16 +22,15 @@ use crate::pac;
 /// system off or at wakeup before performing any GPIO initialization.
 pub unsafe fn disable_all_gpio_sense() {
     #[cfg(feature = "nrf52840")]
-    {
-        let p1 = unsafe { &(*pac::P1::ptr()) };
-        // Port 1 on nRF52840 only implements 16 pins (P1.00..P1.15), though the PAC reuses P0's
-        // 32-entry RegisterBlock.
-        for cnf in &p1.pin_cnf[..16] {
-            cnf.modify(|_, w| w.sense().disabled());
-        }
+    for idx in 0..16 {
+        // Port 1 on nRF52840 only implements 16 pins (P1.00..P1.15).
+        pac::P1
+            .pin_cnf(idx)
+            .modify(|w| w.set_sense(Sense::Disabled));
     }
-    let p0 = unsafe { &(*pac::P0::ptr()) };
-    for cnf in &p0.pin_cnf {
-        cnf.modify(|_, w| w.sense().disabled());
+    for idx in 0..32 {
+        pac::P0
+            .pin_cnf(idx)
+            .modify(|w| w.set_sense(Sense::Disabled));
     }
 }
