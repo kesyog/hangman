@@ -12,14 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::calibrate::Calibrator;
-use super::tare::Tarer;
 #[cfg(feature = "nrf52832")]
 use super::Ads1230;
 #[cfg(feature = "nrf52840")]
 use super::Hx711;
-use super::{average, median::Median, Command, RawReading, Sample, SampleProducerMut, SampleType};
-use crate::{make_static, nonvolatile::Nvm, MeasureCommandReceiver};
+use super::calibrate::Calibrator;
+use super::tare::Tarer;
+use super::{Command, RawReading, Sample, SampleProducerMut, SampleType, average, median::Median};
+use crate::{MeasureCommandReceiver, make_static, nonvolatile::Nvm};
 use embassy_futures::select::Either;
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::mutex::Mutex;

@@ -33,11 +33,11 @@ use embassy_sync::{
     mutex::Mutex,
 };
 
+use nrf_softdevice as _;
 #[cfg(feature = "nrf52832")]
 pub use nrf52832_hal as blocking_hal;
 #[cfg(feature = "nrf52840")]
 pub use nrf52840_hal as blocking_hal;
-use nrf_softdevice as _;
 use panic_probe as _;
 
 #[cfg(all(feature = "nrf52832", feature = "nrf52840"))]

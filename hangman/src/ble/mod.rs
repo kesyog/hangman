@@ -20,7 +20,7 @@ mod task;
 use nrf_softdevice::Softdevice;
 pub use task::task as task_fn;
 
-use crate::{weight, MEASURE_COMMAND_CHANNEL_SIZE};
+use crate::{MEASURE_COMMAND_CHANNEL_SIZE, weight};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::Sender;
 

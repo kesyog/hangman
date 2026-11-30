@@ -35,11 +35,10 @@ use embassy_sync::{
 use embassy_time::{Duration, Timer};
 use embedded_alloc::Heap;
 use hangman::{
-    battery_voltage, ble, blocking_hal,
+    MeasureCommandChannel, SharedDelay, battery_voltage, ble, blocking_hal,
     button::{self, Button},
     make_static, pac, sleep, util,
     weight::{self, Ads1230},
-    MeasureCommandChannel, SharedDelay,
 };
 use nrf_softdevice::{self as _, Softdevice};
 use panic_probe as _;

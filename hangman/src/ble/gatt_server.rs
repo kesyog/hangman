@@ -14,15 +14,15 @@
 
 extern crate alloc;
 
-use super::gatt_types::{CalibrationCurve, ControlOpcode, DataOpcode, DataPoint};
 use super::MeasureChannel;
+use super::gatt_types::{CalibrationCurve, ControlOpcode, DataOpcode, DataPoint};
 use crate::{battery_voltage, weight};
 use alloc::boxed::Box;
 use embassy_sync::{blocking_mutex::raw::NoopRawMutex, signal::Signal};
 use embassy_time::{Duration, Timer};
-use nrf_softdevice::ble::gatt_server::NotifyValueError;
-use nrf_softdevice::ble::Connection;
 use nrf_softdevice::Softdevice;
+use nrf_softdevice::ble::Connection;
+use nrf_softdevice::ble::gatt_server::NotifyValueError;
 use once_cell::sync::OnceCell;
 
 #[nrf_softdevice::gatt_server]

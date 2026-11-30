@@ -17,7 +17,7 @@ pub mod task;
 
 use embassy_nrf::{
     peripherals,
-    usb::{vbus_detect::SoftwareVbusDetect, Driver},
+    usb::{Driver, vbus_detect::SoftwareVbusDetect},
 };
 
 pub type UsbDriver = Driver<'static, peripherals::USBD, &'static SoftwareVbusDetect>;

@@ -16,13 +16,13 @@
 //!
 //! To ensure SAADC is only initialized once, this module exposes a single-shot startup sample.
 
-use embassy_nrf::interrupt::{typelevel::Binding, InterruptExt, Priority};
+use embassy_nrf::Peripheral;
+use embassy_nrf::interrupt::{InterruptExt, Priority, typelevel::Binding};
 use embassy_nrf::peripherals::SAADC;
 use embassy_nrf::saadc::{
     ChannelConfig, Config, Gain, InterruptHandler, Oversample, Reference, Resistor, Resolution,
     Saadc, VddInput,
 };
-use embassy_nrf::Peripheral;
 use once_cell::sync::OnceCell;
 
 static BATTERY_VOLTAGE: OnceCell<u32> = OnceCell::new();

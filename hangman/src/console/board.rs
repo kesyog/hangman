@@ -14,12 +14,12 @@
 
 use super::{Driver, UsbDriver};
 use crate::make_static;
-use embassy_nrf::interrupt::{typelevel::Binding, InterruptExt, Priority};
+use embassy_nrf::interrupt::{InterruptExt, Priority, typelevel::Binding};
 use embassy_nrf::peripherals::USBD;
-use embassy_nrf::usb::vbus_detect::SoftwareVbusDetect;
 use embassy_nrf::usb::InterruptHandler;
-use embassy_usb::class::cdc_acm::{CdcAcmClass, State};
+use embassy_nrf::usb::vbus_detect::SoftwareVbusDetect;
 use embassy_usb::UsbDevice;
+use embassy_usb::class::cdc_acm::{CdcAcmClass, State};
 
 pub fn setup_usb(
     usbd: USBD,

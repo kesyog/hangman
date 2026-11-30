@@ -14,7 +14,7 @@
 
 use crate::pac::{
     self,
-    p0::{RegisterBlock, PIN_CNF},
+    p0::{PIN_CNF, RegisterBlock},
 };
 use embassy_nrf::gpio::{AnyPin, Input, Pin, Port, Pull};
 

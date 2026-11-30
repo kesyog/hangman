@@ -14,7 +14,7 @@
 
 /// Ads1230 driver using embassy_nrf-friendly types
 use super::{Sample, SampleProducerMut};
-use crate::{blocking_hal::prelude::_embedded_hal_blocking_delay_DelayUs, SharedDelay};
+use crate::{SharedDelay, blocking_hal::prelude::_embedded_hal_blocking_delay_DelayUs};
 use embassy_nrf::gpio::{AnyPin, Input, Output};
 use embassy_time::Instant;
 use embassy_time::{Duration, Timer};

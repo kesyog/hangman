@@ -22,9 +22,9 @@
 //! impossible to write to them with the Softdevice enabled. Instead, we just reserve one 4kB page
 //! of Flash.
 
-use aligned::{Aligned, A32};
+use aligned::{A32, Aligned};
 use as_slice::AsMutSlice;
-use crc::{Crc, CRC_32_ISCSI};
+use crc::{CRC_32_ISCSI, Crc};
 use embedded_storage::nor_flash::ReadNorFlash;
 use embedded_storage_async::nor_flash::NorFlash;
 use nrf_softdevice::{Flash, Softdevice};

@@ -16,7 +16,7 @@ use super::ADVERTISED_NAME;
 use arrayvec::ArrayVec;
 use nrf_softdevice::ble::peripheral::AdvertiseError;
 use nrf_softdevice::ble::{Connection, Phy, TxPower};
-use nrf_softdevice::{ble, raw as raw_sd, Softdevice};
+use nrf_softdevice::{Softdevice, ble, raw as raw_sd};
 
 const ADVERTISING_TIMEOUT_SEC: u16 = 3 * 60;
 

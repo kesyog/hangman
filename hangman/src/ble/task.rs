@@ -12,14 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{advertising, MeasureChannel};
+use super::{MeasureChannel, advertising};
 use crate::button::Button;
 use crate::{battery_voltage, weight};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::signal::Signal;
 use embassy_time::Duration;
-use nrf_softdevice::ble::{peripheral::AdvertiseError, Connection};
 use nrf_softdevice::Softdevice;
+use nrf_softdevice::ble::{Connection, peripheral::AdvertiseError};
 
 async fn system_off(
     measure_ch: MeasureChannel,
