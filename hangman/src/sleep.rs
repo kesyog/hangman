@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! System OFF (deep sleep) entry
+
 extern crate alloc;
 use core::ops::DerefMut;
 
@@ -20,11 +22,15 @@ use alloc::boxed::Box;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 use once_cell::sync::OnceCell;
 
+/// Function to be run right before entering system OFF
 pub type SystemOffCb = Box<dyn FnOnce() + Send + Sync>;
 
 static SYSTEM_OFF_CB: OnceCell<Mutex<CriticalSectionRawMutex, Option<SystemOffCb>>> =
     OnceCell::new();
 
+/// Register a callback to be run right before entering system OFF e.g. to power down peripherals
+///
+/// Only one callback can be registered. Subsequent calls log an error and are otherwise ignored.
 pub fn register_system_off_callback(callback: SystemOffCb) {
     if SYSTEM_OFF_CB.set(Mutex::new(Some(callback))).is_err() {
         defmt::error!("SYSTEM OFF callback already registered");

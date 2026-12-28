@@ -12,8 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Conversion from ADC counts to weight
+
 use super::{RawReading, Sample, SampleProducerMut};
 
+/// Applies calibration constants to raw readings i.e. weight = m * (reading - b)
 pub struct Calibrator<T> {
     sampler: T,
     m: f32,
@@ -21,10 +24,12 @@ pub struct Calibrator<T> {
 }
 
 impl<T> Calibrator<T> {
+    /// Create a new calibrator that reads from `sampler`
     pub fn new(sampler: T, m: f32, b: RawReading) -> Self {
         Self { sampler, m, b }
     }
 
+    /// Replace the calibration constants
     pub fn set_calibration(&mut self, m: f32, b: RawReading) {
         self.m = m;
         self.b = b;

@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Measurement task
+
 use super::calibrate::Calibrator;
 use super::tare::Tarer;
 #[cfg(feature = "nrf52832")]
@@ -171,6 +173,7 @@ async fn measure(context: &mut MeasurementContext) {
     };
 }
 
+/// Own the ADC and execute [`Command`]s received over `rx`
 #[embassy_executor::task]
 pub async fn task_function(rx: MeasureCommandReceiver, adc: Adc, sd: &'static Softdevice) {
     defmt::debug!("Starting measurement task");

@@ -12,6 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Firmware library for Hangman, a Bluetooth-enabled crane scale
+//!
+//! Board-specific setup lives in the binaries in `src/bin`. Everything else is shared here.
+
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_op_in_unsafe_fn)]
 
@@ -49,17 +53,21 @@ compile_error!("one of `nrf52832` and `nrf52840` must be enabled");
 #[cfg(all(feature = "console", not(feature = "nrf52840")))]
 compile_error!("feature `console` requires `nrf52840`");
 
+/// Blocking delay shared between drivers on the same executor
 pub type SharedDelay = Mutex<NoopRawMutex, SysTickDelay>;
+/// Channel used to send commands to the measurement task
 pub type MeasureCommandChannel =
     Channel<NoopRawMutex, weight::Command, MEASURE_COMMAND_CHANNEL_SIZE>;
+/// Number of commands that can be queued for the measurement task
 // Leave some room for multiple commands to be queued. If this is too small, we can get overwhelmed
 // and deadlock.
 pub const MEASURE_COMMAND_CHANNEL_SIZE: usize = 5;
+/// Receiving end of [`MeasureCommandChannel`], owned by the measurement task
 pub type MeasureCommandReceiver =
     Receiver<'static, NoopRawMutex, weight::Command, MEASURE_COMMAND_CHANNEL_SIZE>;
 
 /// Re-implementation of static_cell::make_static, which is broken on latest nightly
-/// https://github.com/embassy-rs/static-cell/issues/16
+/// <https://github.com/embassy-rs/static-cell/issues/16>
 #[macro_export]
 macro_rules! make_static {
     ($t:ty, $val:expr) => ($crate::make_static!($t, $val,));

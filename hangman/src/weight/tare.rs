@@ -12,9 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Tare offset removal
+
 use super::{Sample, SampleProducerMut};
 use core::ops::Sub;
 
+/// Subtracts a fixed offset from samples
 pub struct Tarer<T>
 where
     T: SampleProducerMut,
@@ -27,6 +30,7 @@ impl<T> Tarer<T>
 where
     T: SampleProducerMut,
 {
+    /// Create a new tarer that reads from `sampler`, with an offset of zero
     pub fn new(sampler: T) -> Self
     where
         T::Output: Default,
@@ -37,6 +41,7 @@ where
         }
     }
 
+    /// Set the value to be subtracted from each sample
     pub fn set_offset(&mut self, offset: T::Output)
     where
         T::Output: defmt::Format,

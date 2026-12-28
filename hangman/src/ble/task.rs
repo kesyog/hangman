@@ -45,6 +45,10 @@ async fn system_off(
     unsafe { crate::sleep::system_off(wakeup_button).await }
 }
 
+/// Advertise, serve a single connection, and then enter system OFF
+///
+/// System OFF is also entered if advertising times out or if the battery is critically low. The
+/// device restarts from reset once the wakeup button is pressed.
 #[embassy_executor::task]
 pub async fn task(sd: &'static Softdevice, measure_ch: MeasureChannel, wakeup_button: Button) {
     defmt::debug!("Starting BLE task");

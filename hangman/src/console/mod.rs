@@ -12,6 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! USB serial console
+//!
+//! Currently just echoes back anything that it receives.
+
 pub mod board;
 pub mod task;
 
@@ -20,4 +24,5 @@ use embassy_nrf::{
     usb::{vbus_detect::SoftwareVbusDetect, Driver},
 };
 
+/// USB driver that relies on the SoftDevice for VBUS detection events
 pub type UsbDriver = Driver<'static, peripherals::USBD, &'static SoftwareVbusDetect>;

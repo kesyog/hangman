@@ -12,6 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Weight measurement
+//!
+//! Readings pass through a chain of `SampleProducerMut`s: the raw ADC reading is median filtered,
+//! converted to kg using the stored calibration, and finally tared. [`Command`]s sent to
+//! [`task_function`] control sampling and select which stage of the chain to read from.
+
 pub mod ads1230;
 pub mod average;
 mod calibrate;
@@ -37,27 +43,43 @@ pub use task::task_function;
 static SAMPLING_INTERVAL_HZ: OnceCell<usize> = OnceCell::new();
 // Temporary defaults for test load cell
 // TODO: provide better defaults for Hangman P1_0
+/// Calibration slope, in kg per ADC count, to use if there is no stored calibration
 pub const DEFAULT_CALIBRATION_M: f32 = 4.675_038e-6;
+/// Calibration offset, in ADC counts, to use if there is no stored calibration
 pub const DEFAULT_CALIBRATION_B: i32 = -100598;
 
 type RawReading = i32;
+/// Called with the time since the start of sampling and the reading in ADC counts
 pub type OnRawMeasurementCb = dyn FnMut(Duration, RawReading);
+/// Called with the time since the start of sampling and the weight in kg
 pub type OnCalibratedMeasurementCb = dyn FnMut(Duration, f32);
+/// Called with the time since the start of sampling and the tared weight in kg
 pub type OnTaredMeasurementCb = dyn FnMut(Duration, f32);
 
+/// Processing to apply to samples, along with an optional callback to run on each one
 pub enum SampleType {
+    /// Straight from the ADC
     Raw(Option<Box<OnRawMeasurementCb>>),
+    /// Median filtered
     FilteredRaw(Option<Box<OnRawMeasurementCb>>),
+    /// Median filtered and converted to kg
     Calibrated(Option<Box<OnCalibratedMeasurementCb>>),
+    /// Median filtered, converted to kg, and tared
     Tared(Option<Box<OnTaredMeasurementCb>>),
 }
 
+/// Commands accepted by [`task_function`]
 pub enum Command {
     /// Start measuring continuously
     StartSampling(SampleType),
+    /// Stop measuring and power down the ADC
     StopSampling,
+    /// Use the current weight as the new zero. Ignored while measuring.
     Tare,
+    /// Record the current reading as a calibration point for the given known weight in kg. Ignored
+    /// while measuring.
     AddCalibrationPoint(f32),
+    /// Calculate new calibration constants from the recorded points and store them in Flash
     SaveCalibration,
     /// Signals once all previously queued commands have finished executing.
     Sync(&'static Signal<NoopRawMutex, ()>),
@@ -87,16 +109,24 @@ impl defmt::Format for Command {
     }
 }
 
+/// Measurement configuration
 pub struct Config {
+    /// Sample rate that the ADC is configured for in hardware
     pub sampling_interval_hz: usize,
 }
 
+/// Set the measurement configuration
+///
+/// Must be called exactly once, before [`task_function`] is spawned.
 pub fn init(config: Config) {
     SAMPLING_INTERVAL_HZ
         .set(config.sampling_interval_hz)
         .expect("weight::init to be called only once");
 }
 
+/// Returns the configured sample rate
+///
+/// Panics if [`init`] has not been called.
 pub fn sampling_interval_hz() -> usize {
     *SAMPLING_INTERVAL_HZ
         .get()
@@ -109,17 +139,22 @@ async fn write_calibration(nvm: &mut Nvm, cal_m: f32, cal_b: RawReading) {
     nvm.flush().await;
 }
 
+/// A single measurement
 pub struct Sample<T> {
+    /// Time at which the ADC signaled that the measurement was ready
     pub timestamp: Instant,
+    /// Measured value. Units depend on the producer.
     pub value: T,
 }
 
+/// Source of samples that needs exclusive access to take a measurement
 pub(crate) trait SampleProducerMut {
     type Output;
 
     async fn sample(&mut self) -> Sample<Self::Output>;
 }
 
+/// Source of samples that can be shared e.g. a [`SampleProducerMut`] wrapped in a [`Mutex`]
 pub(crate) trait SampleProducer {
     type Output;
 

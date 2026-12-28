@@ -12,9 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Windowed average
+
 use core::ops::{AddAssign, Div, SubAssign};
 
+/// Value that can be averaged by a [`Window`]
 pub trait Accumulator {
+    /// Wider type used to sum up values without losing precision
     type Sum;
 }
 
@@ -26,6 +30,9 @@ impl Accumulator for i32 {
     type Sum = i64;
 }
 
+/// Average over a fixed number of samples
+///
+/// For window sizes larger than 5, the minimum and maximum samples are discarded.
 pub struct Window<T>
 where
     T: Accumulator,
@@ -41,6 +48,7 @@ impl<T> Window<T>
 where
     T: Accumulator,
 {
+    /// Create an empty window that averages `window_size` samples
     pub fn new(window_size: usize) -> Self
     where
         T::Sum: Default,
@@ -54,6 +62,9 @@ where
         }
     }
 
+    /// Add a sample to the window
+    ///
+    /// Returns the average and resets once the window is full. Otherwise, returns `None`.
     pub fn add_sample(&mut self, sample: T) -> Option<T>
     where
         T::Sum: From<T>
@@ -97,6 +108,7 @@ where
         Some(<T as num::NumCast>::from(average).unwrap())
     }
 
+    /// Discard all samples
     pub fn reset(&mut self)
     where
         T::Sum: Default,

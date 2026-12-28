@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Wrappers around `defmt` logging macros that are no-ops in unit tests
+
+/// Log at the trace level
 #[macro_export]
 macro_rules! trace {
     ($($arg:tt)*) => {
@@ -21,6 +24,7 @@ macro_rules! trace {
     };
 }
 
+/// Log at the debug level
 #[macro_export]
 macro_rules! debug {
     ($($arg:tt)*) => {
@@ -30,6 +34,7 @@ macro_rules! debug {
     };
 }
 
+/// Log at the info level
 #[macro_export]
 macro_rules! info {
     ($($arg:tt)*) => {
@@ -39,6 +44,7 @@ macro_rules! info {
     };
 }
 
+/// Log at the warn level
 #[macro_export]
 macro_rules! warn {
     ($($arg:tt)*) => {
@@ -48,6 +54,7 @@ macro_rules! warn {
     };
 }
 
+/// Log at the error level
 #[macro_export]
 macro_rules! error {
     ($($arg:tt)*) => {

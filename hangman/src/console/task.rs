@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! USB console tasks
+
 use super::UsbDriver;
 use embassy_usb::class::cdc_acm::CdcAcmClass;
 use embassy_usb::driver::EndpointError;
@@ -37,12 +39,14 @@ async fn echo(class: &mut CdcAcmClass<'static, UsbDriver>) -> Result<(), Disconn
     }
 }
 
+/// Run the USB device
 #[embassy_executor::task]
 pub async fn usb_task(mut device: UsbDevice<'static, UsbDriver>) {
     defmt::info!("Starting usb task");
     device.run().await;
 }
 
+/// Echo back any data received over the serial port
 #[embassy_executor::task]
 pub async fn echo_task(mut class: CdcAcmClass<'static, UsbDriver>) {
     loop {

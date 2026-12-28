@@ -12,9 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Moving median filter
+
 use super::{Sample, SampleProducer, SampleProducerMut};
 use typenum::U5;
 
+/// Moving median of the last 5 samples from another [`SampleProducer`]
 pub(crate) struct Median<T>
 where
     T: SampleProducer,

@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/// Ads1230 driver using embassy_nrf-friendly types
+//! Ads1230 driver using embassy_nrf-friendly types
+
 use super::{Sample, SampleProducerMut};
 use crate::{blocking_hal::prelude::_embedded_hal_blocking_delay_DelayUs, SharedDelay};
 use embassy_nrf::gpio::{AnyPin, Input, Output};
@@ -32,6 +33,7 @@ enum Followup {
     StandbyAndOffsetCalibration,
 }
 
+/// TI ADS1230 20-bit ADC and the power switch for its analog supply
 pub struct Ads1230<'d> {
     data: Input<'d, AnyPin>,
     clock: Output<'d, AnyPin>,
@@ -41,6 +43,7 @@ pub struct Ads1230<'d> {
 }
 
 impl<'d> Ads1230<'d> {
+    /// Create a new driver. The ADC is left powered down until the first sample.
     pub fn new(
         data: Input<'d, AnyPin>,
         mut clock: Output<'d, AnyPin>,
@@ -72,12 +75,14 @@ impl<'d> Ads1230<'d> {
         Timer::after(Duration::from_micros(25)).await;
     }
 
+    /// Put the ADC into standby and turn off the analog supply
     pub async fn power_down(&mut self) {
         self.enter_standby_pins();
         self.vdda_on.set_high();
         Self::wait_standby().await;
     }
 
+    /// Turn on the analog supply and wake the ADC from standby
     pub async fn power_up(&mut self) {
         self.vdda_on.set_low();
         // Give plenty of time (relative to Proto1.0 RC time constants) for the analog supply
@@ -155,10 +160,14 @@ impl<'d> Ads1230<'d> {
         }
     }
 
+    /// Take a measurement and then run offset calibration
+    ///
+    /// Returns `None` if the ADC is powered down.
     pub async fn immediate_offset_calibration(&mut self) -> Option<Sample<i32>> {
         self.take_measurement(Followup::OffsetCalibration).await
     }
 
+    /// Put the ADC into standby such that it runs offset calibration the next time it is woken up
     pub async fn schedule_offset_calibration(&mut self) {
         if !self.is_powered() {
             self.power_up().await;
