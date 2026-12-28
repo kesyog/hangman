@@ -12,15 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Two-point calibration, where one of the points is zero
+
 use defmt::Format;
 use num_traits::PrimInt;
 
+/// Reading taken with a known weight applied
 #[derive(Copy, Clone, Format)]
 pub struct CalPoint<Reading> {
+    /// Known weight
     pub expected_value: f32,
+    /// ADC reading
     pub measured_value: Reading,
 }
 
+/// Collects calibration points and calculates calibration constants from them
 #[derive(Copy, Clone, Default, Format)]
 pub struct TwoPoint<Reading> {
     zero: Option<Reading>,
@@ -32,11 +38,16 @@ pub struct TwoPoint<Reading> {
 /// weight = m * (reading - b)
 #[derive(Copy, Clone, Format)]
 pub struct Constants<Reading> {
+    /// Slope, in weight per ADC count
     pub m: f32,
+    /// ADC reading at zero weight
     pub b: Reading,
 }
 
 impl<Reading: PrimInt + Format> TwoPoint<Reading> {
+    /// Add a calibration point, replacing any previous one of the same kind
+    ///
+    /// Points with an expected value of zero set the zero point. All others set the reference point.
     pub fn add_point(&mut self, point: CalPoint<Reading>) {
         crate::debug!("New calibration point: {}", point);
         if point.expected_value == 0.0 {
@@ -46,6 +57,9 @@ impl<Reading: PrimInt + Format> TwoPoint<Reading> {
         }
     }
 
+    /// Calculate calibration constants
+    ///
+    /// Returns `None` unless there are two distinct points.
     pub fn get_cal_constants(&self) -> Option<Constants<Reading>> {
         let other = self.other?;
         let b = self.zero?;

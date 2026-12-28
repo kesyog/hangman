@@ -75,6 +75,7 @@ fn checksum(bytes: &[u8]) -> [u8; 4] {
     crc.checksum(bytes).to_le_bytes()
 }
 
+/// Cached view of the values stored in non-volatile memory
 pub struct Nvm {
     flash: Flash,
     cache: AlignedCache,
@@ -82,6 +83,9 @@ pub struct Nvm {
 }
 
 impl Nvm {
+    /// Load stored values from Flash, falling back to defaults if the checksum does not match
+    ///
+    /// Should only be called once since it takes ownership of the SoftDevice Flash driver.
     pub fn new(sd: &Softdevice) -> Self {
         let flash = Flash::take(sd);
         let mut new = Self {
@@ -106,24 +110,29 @@ impl Nvm {
         new
     }
 
+    /// Set calibration slope. Not persisted until [`Nvm::flush`] is called.
     pub fn write_cal_m(&mut self, val: f32) {
         self.cache.calibration_m = val;
         self.dirty = true;
     }
 
+    /// Get calibration slope, in kg per ADC count
     pub fn read_cal_m(&self) -> f32 {
         self.cache.calibration_m
     }
 
+    /// Set calibration offset. Not persisted until [`Nvm::flush`] is called.
     pub fn write_cal_b(&mut self, val: i32) {
         self.cache.calibration_b = val;
         self.dirty = true;
     }
 
+    /// Get calibration offset, in ADC counts
     pub fn read_cal_b(&self) -> i32 {
         self.cache.calibration_b
     }
 
+    /// Write cached values to Flash if any have been set since the last flush
     pub async fn flush(&mut self) {
         if !self.dirty {
             return;

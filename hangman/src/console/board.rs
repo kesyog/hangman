@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! USB peripheral setup
+
 use super::{Driver, UsbDriver};
 use crate::make_static;
 use embassy_nrf::interrupt::{typelevel::Binding, InterruptExt, Priority};
@@ -21,6 +23,9 @@ use embassy_nrf::usb::InterruptHandler;
 use embassy_usb::class::cdc_acm::{CdcAcmClass, State};
 use embassy_usb::UsbDevice;
 
+/// Set up a USB device with a single CDC-ACM (serial) class
+///
+/// Should only be called once
 pub fn setup_usb(
     usbd: USBD,
     irqs: impl Binding<embassy_nrf::interrupt::typelevel::USBD, InterruptHandler<USBD>> + 'static,

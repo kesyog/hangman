@@ -38,7 +38,7 @@ const LOW_BATTERY_THRESHOLD_MV: u32 = 2750;
 // ADS1230 minimum supply voltage is 2.7V
 const CRITICAL_BATTERY_THRESHOLD_MV: u32 = 2700;
 
-/// Samples battery voltage
+/// Samples battery voltage and returns it in mV
 ///
 /// Should only be called once
 pub async fn one_time_sample(
@@ -68,6 +68,7 @@ pub async fn one_time_sample(
     reading
 }
 
+/// Returns the voltage measured by [`one_time_sample`] in mV, or `None` if it has not run yet
 pub fn get_startup_reading() -> Option<u32> {
     BATTERY_VOLTAGE.get().copied()
 }
@@ -79,10 +80,16 @@ async fn sample<'a>(adc: &mut Saadc<'a, 1>) -> u32 {
     (battery_voltage * 1000.0) as u32
 }
 
+/// Returns true if the battery is low enough that the user should be warned
+///
+/// Panics if [`one_time_sample`] has not run yet.
 pub fn is_low() -> bool {
     get_startup_reading().expect("Battery to be sampled") <= LOW_BATTERY_THRESHOLD_MV
 }
 
+/// Returns true if the battery is too low to operate
+///
+/// Panics if [`one_time_sample`] has not run yet.
 pub fn is_critically_low() -> bool {
     get_startup_reading().expect("Battery to be sampled") <= CRITICAL_BATTERY_THRESHOLD_MV
 }

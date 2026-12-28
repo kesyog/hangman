@@ -12,6 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Bluetooth LE interface
+//!
+//! Implements the peripheral side of the [Progressor API](https://tindeq.com/progressor_api/) on top of
+//! the SoftDevice.
+
 mod advertising;
 mod gatt_server;
 mod gatt_types;
@@ -73,7 +78,7 @@ fn softdevice_config() -> nrf_softdevice::Config {
     }
 }
 
-/// Initialize the Softdevice.
+/// Initialize the Softdevice and register the GATT server.
 ///
 /// To keep the Softdevice machinery happy, the returned Softdevice should be "run" (e.g. via
 /// `run`, `run_with_callback`, etc.) on its own task and given a chance to run as early before

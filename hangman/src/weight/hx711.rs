@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/// Hx711 driver using embassy_nrf-friendly types
+//! Hx711 driver using embassy_nrf-friendly types
+
 use super::{Sample, SampleProducerMut};
 use crate::{blocking_hal::prelude::_embedded_hal_blocking_delay_DelayUs, SharedDelay};
 use embassy_nrf::gpio::{AnyPin, Input, Output};
@@ -23,6 +24,7 @@ enum PowerState {
     On,
 }
 
+/// Avia Semiconductor HX711 24-bit ADC
 pub struct Hx711<'d> {
     data: Input<'d, AnyPin>,
     clock: Output<'d, AnyPin>,
@@ -31,6 +33,7 @@ pub struct Hx711<'d> {
 }
 
 impl<'d> Hx711<'d> {
+    /// Create a new driver. The ADC is left powered down until the first sample.
     pub fn new(
         data: Input<'d, AnyPin>,
         mut clock: Output<'d, AnyPin>,
@@ -45,10 +48,12 @@ impl<'d> Hx711<'d> {
         }
     }
 
+    /// Returns true if the ADC is powered up
     pub fn is_powered(&self) -> bool {
         matches!(self.state, PowerState::On)
     }
 
+    /// Put the ADC into power-down mode
     pub async fn power_down(&mut self) {
         self.clock.set_high();
         // HX711 requires PD_SCK high >= 60 us to enter Power-Down mode.
@@ -56,6 +61,7 @@ impl<'d> Hx711<'d> {
         self.state = PowerState::Off;
     }
 
+    /// Wake the ADC and wait for its output to settle
     pub async fn power_up(&mut self) {
         self.clock.set_low();
         // Typical output settling time is 400ms at 10Hz or 50ms at 80Hz sample rate
@@ -63,6 +69,9 @@ impl<'d> Hx711<'d> {
         self.state = PowerState::On;
     }
 
+    /// Wait for the next measurement to be ready and read it out
+    ///
+    /// Returns `None` if the ADC is powered down.
     pub async fn take_measurement(&mut self) -> Option<Sample<i32>> {
         if let PowerState::Off = self.state {
             return None;

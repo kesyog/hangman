@@ -12,18 +12,24 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Button driver with support for waking the MCU from system OFF
+
 use crate::pac::{
     self,
     p0::{RegisterBlock, PIN_CNF},
 };
 use embassy_nrf::gpio::{AnyPin, Input, Pin, Port, Pull};
 
+/// Logic level of a button when it is pressed
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Polarity {
+    /// Pin is low when pressed
     ActiveLow,
+    /// Pin is high when pressed
     ActiveHigh,
 }
 
+/// Push button connected to a GPIO pin
 pub struct Button {
     input: Input<'static, AnyPin>,
     polarity: Polarity,
@@ -32,6 +38,9 @@ pub struct Button {
 }
 
 impl Button {
+    /// Configure `pin` as a button input
+    ///
+    /// If `pull` is true, enable the internal pull resistor that holds the pin at its unpressed level.
     pub fn new(pin: AnyPin, polarity: Polarity, pull: bool) -> Self {
         let port = pin.port();
         let pin_number = pin.pin();
@@ -53,6 +62,7 @@ impl Button {
         }
     }
 
+    /// Wait for the button to transition from unpressed to pressed
     pub async fn wait_for_press(&mut self) {
         match self.polarity {
             Polarity::ActiveLow => self.input.wait_for_falling_edge().await,

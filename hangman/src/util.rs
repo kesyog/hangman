@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+//! Miscellaneous helpers
+
 use crate::pac;
 
 /// Disable pin sensing mechanism (SENSE) for all GPIO pins, matching the default on-reset state.
