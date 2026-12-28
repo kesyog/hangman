@@ -20,6 +20,7 @@ pub mod ble;
 pub mod button;
 #[cfg(feature = "console")]
 pub mod console;
+pub mod led;
 pub mod nonvolatile;
 pub mod sleep;
 pub mod util;
@@ -45,6 +46,9 @@ compile_error!("features `nrf52832` and `nrf52840` are mutually exclusive");
 
 #[cfg(all(not(feature = "nrf52832"), not(feature = "nrf52840")))]
 compile_error!("one of `nrf52832` and `nrf52840` must be enabled");
+
+#[cfg(all(feature = "adc-ads1230", feature = "adc-hx711"))]
+compile_error!("features `adc-ads1230` and `adc-hx711` are mutually exclusive");
 
 #[cfg(all(feature = "console", not(feature = "nrf52840")))]
 compile_error!("feature `console` requires `nrf52840`");
