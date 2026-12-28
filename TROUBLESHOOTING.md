@@ -29,15 +29,6 @@ then fails with:
 Timeout while attaching to target under reset. ... Ensure the chip's reset pin is connected
 ```
 
-even if you have wired nRESET correctly. Options:
-
-- **Power-cycle instead** (cold boot) to get a clean attach window — you don't need the reset pin.
-- **Re-provision `UICR.PSELRESET`** (write it back, e.g. from your firmware's startup or with a
-  one-off UICR programming step) if you want `--connect-under-reset` to work again.
-
-## Building on a recent Rust nightly
-
-The crate builds on current nightlies (verified mid-2026). On newer toolchains
-`type_alias_impl_trait` may already be stabilized, producing a harmless
-`feature ... declared but not used` warning — safe to ignore, or drop the
-`#![feature(type_alias_impl_trait)]` attribute on that toolchain.
+even if you have wired nRESET correctly. Power-cycle to get a clean attach window instead. The
+firmware writes `UICR.PSELRESET` back the first time that it boots, so `--connect-under-reset` works
+again once the SoftDevice and firmware have been flashed and run.

@@ -63,6 +63,7 @@ async fn softdevice_task(sd: &'static Softdevice) -> ! {
 /// Drive the status LED with a distinct blink cadence per device state (see `hangman::led`):
 /// idle -> slow brief blink, connected -> steady, streaming -> fast flicker. `/LED` is
 /// active-low, so `set_low()` turns it on.
+#[cfg(feature = "led")]
 #[embassy_executor::task]
 async fn status_led_task(mut led: gpio::Output<'static, gpio::AnyPin>) {
     use hangman::led::{self, LedState};
@@ -115,9 +116,9 @@ async fn main(spawner: Spawner) -> ! {
 
     let p = embassy_nrf::init(config());
 
-    // Status LED (P0.26, active-low) — blinks a state-dependent pattern (idle/connected/streaming).
+    #[cfg(feature = "led")]
     spawner.must_spawn(status_led_task(gpio::Output::new(
-        p.P0_26.degrade(),
+        p.P0_02.degrade(),
         gpio::Level::High,
         gpio::OutputDrive::Standard,
     )));
@@ -166,6 +167,13 @@ async fn main(spawner: Spawner) -> ! {
     sleep::register_system_off_callback(Box::new(move || {
         // Power down ADC
         pwdn.set_low();
+        // GPIO state is retained in system OFF, so make sure that we don't leave the LED on
+        // SAFETY: OUTSET only affects the pins that are written as 1, and the LED task doesn't get
+        // to run again before system OFF
+        #[cfg(feature = "led")]
+        unsafe {
+            (*pac::P0::ptr()).outset.write(|w| w.pin2().set_bit());
+        }
     }));
 
     let mut adc = Ads1230::new(adc_data, adc_clock, vdda_on, delay);

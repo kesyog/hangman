@@ -24,6 +24,14 @@ jobs:
     - name: Build nrf52840
       run: cargo build --release --bin proto0_0 --bin blinky_p0 --bin dongle --features nrf52840 --no-default-features
       working-directory: hangman
+    - name: Build with status LED
+      run: cargo build --release --bin proto1_0 --features nrf52832,led
+      working-directory: hangman
+    - name: Build with non-default ADCs
+      run: |
+        cargo build --release --lib --features nrf52832,adc-hx711
+        cargo build --release --lib --features nrf52840,adc-ads1230 --no-default-features
+      working-directory: hangman
     - name: Clippy nrf52832
       run: cargo clippy --bin proto1_0 --bin blinky_p1 --features nrf52832
       working-directory: hangman
