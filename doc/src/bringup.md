@@ -80,3 +80,32 @@ Instructions using Windows, WSL and a ST-Link
 - https://hackmd.io/@aeefs2Y8TMms-cjTDX4cfw/r1fqAa_Da
 - https://learn.microsoft.com/de-de/windows/wsl/connect-usb
 
+## Keeping the calibration when reflashing
+
+The calibration constants live in their own page of flash, outside of the area used by the firmware
+and the SoftDevice. Reflashing just the hangman firmware, as in the instructions above, only erases
+the pages being written, so the calibration is kept.
+
+Erasing the whole chip (`--chiperase`, `--recover`, `nrf5 mass_erase`) also erases the calibration,
+and the firmware will silently fall back to default constants. Either
+[re-calibrate](./calibration.md) afterwards or back up the calibration first. It can't be read back
+over Bluetooth, so this needs the debugger.
+
+These instructions are for Proto 1.0 (nRF52832). For nRF52840 boards, use `--chip nRF52840_xxAA` and
+address `0xDF000` instead.
+
+1. Before erasing, save the calibration page:
+
+   ```sh
+   probe-rs read --chip nRF52832_xxAA --format ihex --output calibration.hex b32 0x3F000 1024
+   ```
+1. Erase the chip and flash the SoftDevice and the hangman firmware.
+1. Restore the calibration page and reset:
+
+   ```sh
+   probe-rs download --chip nRF52832_xxAA --binary-format hex calibration.hex
+   probe-rs reset --chip nRF52832_xxAA
+   ```
+
+The constants in use are logged at boot as `Loaded calibration` if the firmware was built with
+`DEFMT_LOG=info`.
